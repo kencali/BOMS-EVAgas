@@ -19,7 +19,7 @@ require_once __DIR__ . '/../helpers/auth_check.php';
 setJsonHeaders();
 
 // Only admin can see the dashboard stats
-$user = requireAuth('admin');
+$user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 
 $db = getDB();
 

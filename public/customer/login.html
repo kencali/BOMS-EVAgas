@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer Log In · EVA Gas Trading</title>
+  <link rel="icon" type="image/svg+xml" href="/BOMS-EVAgas/assets/images/boms-favicon.svg">
+  <link rel="stylesheet" href="/BOMS-EVAgas/assets/css/pages/customer-auth.css">
+  <link rel="stylesheet" href="/BOMS-EVAgas/assets/css/pages/customer-storefront.css">
+</head>
+<body class="customer-auth-page">
+  <main class="customer-auth">
+    <section class="customer-auth-promo customer-auth-login-promo" aria-label="EVA Gas Trading customer portal">
+      <a class="customer-auth-brand" href="/BOMS-EVAgas/public/customer/index.html"><span data-icon="flame" aria-hidden="true"></span><span><strong>BOMS</strong><small>EVA Gas Trading</small></span></a>
+      <div class="customer-auth-copy"><p>YOUR LPG DELIVERY PORTAL</p><h1>Order with confidence.</h1><p>Log in to keep delivery requests connected to your mobile number and see their latest recorded status.</p><ul class="auth-benefits"><li><span data-icon="check" aria-hidden="true"></span> View requests linked to your account</li><li><span data-icon="check" aria-hidden="true"></span> Continue to request LPG as a guest if you prefer</li><li><span data-icon="check" aria-hidden="true"></span> No online payment is collected on this website</li></ul></div>
+      <img class="auth-cylinder" src="/BOMS-EVAgas/assets/images/gas-cylinder.png" alt="LPG cylinder">
+    </section>
+    <section class="customer-auth-form-shell"><div class="customer-auth-card"><p class="eyebrow">WELCOME BACK</p><h2>Log in to your account</h2><p>Use the mobile number registered with your customer account.</p><form id="customerAuthForm" data-mode="login"><label>Mobile number<input id="mobileNumber" autocomplete="tel" inputmode="tel" placeholder="0917 123 4567" required></label><label>Password<span class="password-field"><input id="password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-password="password">Show</button></span></label><button class="auth-primary" id="authSubmit" type="submit">Log in</button></form><p id="authMessage" class="auth-message" role="status"></p><p class="auth-switch">New to EVA Gas Trading? <a href="/BOMS-EVAgas/public/customer/register.html">Create an account</a></p><a class="auth-home-link" href="/BOMS-EVAgas/public/customer/index.html">← Back to delivery requests</a></div></section>
+  </main>
+  <script src="/BOMS-EVAgas/assets/js/components/icons.js"></script>
+  <script src="/BOMS-EVAgas/assets/js/customer/auth.js"></script>
+</body>
+</html>

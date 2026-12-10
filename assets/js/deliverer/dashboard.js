@@ -1,4 +1,4 @@
-Auth.guard(['deliverer']);
+Auth.guard(['branch_operator']);
 
 async function loadStats() {
     try {

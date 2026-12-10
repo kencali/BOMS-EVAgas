@@ -18,6 +18,9 @@ require_once __DIR__ . '/../helpers/jwt.php';
 require_once __DIR__ . '/../helpers/response.php';
 require_once __DIR__ . '/../config/database.php';
 
+const BOMS_ROLE_SUPER_ADMIN = 'super_admin';
+const BOMS_ROLE_BRANCH_OPERATOR = 'branch_operator';
+
 function requireAuth(string|array $roles = []): array {
     $token = getTokenFromHeader();
 
@@ -55,7 +58,7 @@ function requireAuth(string|array $roles = []): array {
         }
     }
 
-    return $user; // returns ['user_id' => 1, 'role' => 'admin', 'branch_id' => 1]
+    return $user;
 }
 
 // ============================================================
@@ -69,18 +72,52 @@ function requireAuth(string|array $roles = []): array {
 //   requireBranchAccess($user, $requestedBranchId, 'read');
 // ============================================================
 
+function userHasActiveTemporaryBranchAssignment(PDO $db, int $userId, int $branchId): bool {
+    $stmt = $db->prepare(
+        "SELECT 1
+         FROM temporary_branch_assignments
+         WHERE operator_user_id = ?
+           AND destination_branch_id = ?
+           AND assignment_status = 'Active'
+           AND starts_at <= NOW()
+           AND ends_at > NOW()
+         LIMIT 1"
+    );
+    $stmt->execute([$userId, $branchId]);
+    return (bool)$stmt->fetchColumn();
+}
+
+function userCanAccessBranch(array $user, int $requestedBranch): bool {
+    if ($requestedBranch <= 0) {
+        return false;
+    }
+    if ($user['role'] === BOMS_ROLE_SUPER_ADMIN) {
+        return true;
+    }
+    if ((int)$user['branch_id'] === $requestedBranch) {
+        return true;
+    }
+    if ($user['role'] !== BOMS_ROLE_BRANCH_OPERATOR) {
+        return false;
+    }
+    return userHasActiveTemporaryBranchAssignment(getDB(), (int)$user['user_id'], $requestedBranch);
+}
+
 function requireBranchAccess(array $user, int $requestedBranch, string $mode = 'read'): void {
     if ($requestedBranch <= 0) {
         sendError('Invalid branch.', 400);
     }
-    $isOwnBranch = ($user['branch_id'] === $requestedBranch);
-
-    if ($mode === 'write' && !$isOwnBranch) {
-        sendError('You can only modify data for your own branch.', 403);
+    if (!in_array($mode, ['read', 'write'], true)) {
+        sendError('Invalid branch access mode.', 500);
     }
-
-    // Cross-branch read-only analytics are an explicitly admin-only exception.
-    if ($mode === 'read' && !$isOwnBranch && $user['role'] !== 'admin') {
-        sendError('You can only view data from your own branch.', 403);
+    if (!userCanAccessBranch($user, $requestedBranch)) {
+        sendError('You do not have access to this branch.', 403);
     }
+}
+
+/** Resolve a request branch only after enforcing server-side authorization. */
+function authorizedRequestBranch(array $user, ?int $requestedBranch = null, string $mode = 'read'): int {
+    $branchId = $requestedBranch ?? (int)$user['branch_id'];
+    requireBranchAccess($user, $branchId, $mode);
+    return $branchId;
 }

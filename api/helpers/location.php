@@ -1,6 +1,5 @@
 <?php
-// Shared delivery-location validation. Customer and Admin locations must pass
-// the same Malilipot, Albay coverage check; frontend coordinates are never trusted.
+// Shared delivery-location validation. Frontend coordinates are never trusted.
 
 require_once __DIR__ . '/../config/env.php';
 
@@ -17,6 +16,24 @@ function bomsIsMalilipot(array $place): bool {
         $address['county'] ?? '', $place['display_name'] ?? '',
     ])));
     return str_contains($text, 'malilipot') && str_contains($text, 'albay');
+}
+
+function bomsBranchServiceAreaLabel(int $branchId): string {
+    return $branchId === 2
+        ? 'Malilipot and the Bacacay border area, Albay'
+        : 'Malilipot, Albay';
+}
+
+function bomsIsBranchServiceLocation(array $place, int $branchId): bool {
+    $address = $place['address'] ?? [];
+    $text = strtolower(implode(' ', array_filter([
+        $address['town'] ?? '', $address['city'] ?? '', $address['municipality'] ?? '',
+        $address['county'] ?? '', $place['display_name'] ?? '',
+    ])));
+    if (!str_contains($text, 'albay')) return false;
+    return $branchId === 2
+        ? str_contains($text, 'malilipot') || str_contains($text, 'bacacay')
+        : str_contains($text, 'malilipot');
 }
 
 function bomsGeocodeRequest(string $path): array {
@@ -39,12 +56,16 @@ function bomsGeocodeRequest(string $path): array {
 }
 
 function bomsValidateMalilipotCoordinates(float $latitude, float $longitude): array {
+    return bomsValidateBranchServiceCoordinates($latitude, $longitude, 1);
+}
+
+function bomsValidateBranchServiceCoordinates(float $latitude, float $longitude, int $branchId): array {
     if (!bomsValidCoordinates($latitude, $longitude)) {
         throw new RuntimeException('A valid delivery location is required.');
     }
     $place = bomsGeocodeRequest('/reverse?format=jsonv2&addressdetails=1&lat=' . rawurlencode((string)$latitude) . '&lon=' . rawurlencode((string)$longitude));
-    if (!bomsIsMalilipot($place)) {
-        throw new RuntimeException('Selected location is outside Malilipot, Albay and cannot be accepted.');
+    if (!bomsIsBranchServiceLocation($place, $branchId)) {
+        throw new RuntimeException('Selected location is outside ' . bomsBranchServiceAreaLabel($branchId) . ' and cannot be accepted.');
     }
     return $place;
 }

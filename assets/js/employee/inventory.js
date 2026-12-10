@@ -1,5 +1,5 @@
 // Employee and admin can view stock (guard allows both)
-Auth.guard(['employee', 'admin']);
+Auth.guard(['branch_operator', 'super_admin']);
 
 let allProducts = [];
 

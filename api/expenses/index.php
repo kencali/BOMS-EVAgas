@@ -22,7 +22,7 @@ require_once __DIR__ . '/../helpers/auth_check.php';
 
 setJsonHeaders();
 
-$user   = requireAuth('admin');
+$user   = requireAuth(BOMS_ROLE_SUPER_ADMIN);
 $method = $_SERVER['REQUEST_METHOD'];
 $db     = getDB();
 

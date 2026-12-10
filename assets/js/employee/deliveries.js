@@ -1,4 +1,4 @@
-Auth.guard(['employee']);
+Auth.guard(['branch_operator']);
 
 const currentUser = Auth.getUser();
 

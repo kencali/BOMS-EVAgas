@@ -20,6 +20,7 @@ const Auth = {
             // Save token and user info to localStorage
             // (localStorage = browser's memory, survives page refresh)
             localStorage.setItem('boms_token',     data.token);
+            localStorage.setItem('boms_user_id',   data.user_id);
             localStorage.setItem('boms_role',      data.role);
             localStorage.setItem('boms_branch_id', data.branch_id);
             localStorage.setItem('boms_name',      data.full_name);
@@ -49,6 +50,7 @@ const Auth = {
     clearLocalAuth() {
         // Clear everything from localStorage
         localStorage.removeItem('boms_token');
+        localStorage.removeItem('boms_user_id');
         localStorage.removeItem('boms_role');
         localStorage.removeItem('boms_branch_id');
         localStorage.removeItem('boms_name');
@@ -72,9 +74,8 @@ const Auth = {
         if (allowedRoles.length > 0 && !allowedRoles.includes(role)) {
             // Logged in but wrong role — send to their dashboard
             const dashboards = {
-                admin:     '/BOMS-EVAgas/public/admin/dashboard.html',
-                employee:  '/BOMS-EVAgas/public/employee/dashboard.html',
-                deliverer: '/BOMS-EVAgas/public/deliverer/dashboard.html',
+                super_admin:     '/BOMS-EVAgas/public/superadmin/dashboard.html',
+                branch_operator: '/BOMS-EVAgas/public/operator/dashboard.html',
             };
             window.location.href = dashboards[role] || '/BOMS-EVAgas/public/index.html';
             return false;
@@ -88,6 +89,7 @@ const Auth = {
     getUser() {
         return {
             role:      localStorage.getItem('boms_role'),
+            user_id:   parseInt(localStorage.getItem('boms_user_id')),
             branch_id: parseInt(localStorage.getItem('boms_branch_id')),
             name:      localStorage.getItem('boms_name'),
         };

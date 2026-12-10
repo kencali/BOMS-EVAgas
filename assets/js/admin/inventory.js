@@ -16,7 +16,7 @@
 //   PUT inventory/index.php?id=N                 → adjust stock
 // ============================================================
 
-Auth.guard(['admin']);
+Auth.guard(['super_admin']);
 
 // ── Module-level state ─────────────────────────────────────
 const currentUser  = Auth.getUser();

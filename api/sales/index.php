@@ -11,7 +11,7 @@ require_once __DIR__ . '/../helpers/auth_check.php';
 setJsonHeaders();
 
 $method = $_SERVER['REQUEST_METHOD'];
-$user   = requireAuth(['admin', 'employee']);
+$user   = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 $db     = getDB();
 
 if ($method === 'GET') {
@@ -74,8 +74,8 @@ if ($method === 'GET') {
     $dateFrom = $_GET['date_from'] ?? date('Y-m-01');
     $dateTo   = $_GET['date_to']   ?? date('Y-m-d');
 
-    // Employee only sees today and only their branch
-    if ($user['role'] === 'employee') {
+    // Branch Operators remain restricted to their active authorized branch.
+    if ($user['role'] === BOMS_ROLE_BRANCH_OPERATOR) {
         $dateFrom = date('Y-m-d');
         $dateTo   = date('Y-m-d');
         $branchId = $user['branch_id'];
@@ -149,7 +149,7 @@ if ($method === 'POST') {
     try {
         $totalAmount = 0;
         $lineItems = [];
-        $productStmt = $db->prepare("SELECT id, product_name, price, exchange_price, stock
+        $productStmt = $db->prepare("SELECT id, product_name, category, price, exchange_price, stock
             FROM products WHERE id = ? AND branch_id = ? AND status = 'Active' FOR UPDATE");
 
         // Lock every product row and recheck the aggregate requested quantity before a sale exists.
@@ -159,10 +159,14 @@ if ($method === 'POST') {
             if (!$product) {
                 throw new RuntimeException('A product in the cart is unavailable.');
             }
+            $isAccessory = strcasecmp(trim((string)($product['category'] ?? '')), 'Accessories') === 0;
+            if ($saleType === 'exchange' && !$isAccessory && (!$request['use_exchange'] || $product['exchange_price'] === null || (float)$product['exchange_price'] <= 0)) {
+                throw new RuntimeException("{$product['product_name']} does not have an exchange price.");
+            }
             if ((int)$product['stock'] < $request['quantity']) {
                 throw new RuntimeException("Not enough stock for \"{$product['product_name']}\". Available: {$product['stock']}.");
             }
-            $unitPrice = ($request['use_exchange'] && $product['exchange_price'])
+            $unitPrice = (!$isAccessory && $request['use_exchange'] && $product['exchange_price'])
                 ? (float)$product['exchange_price'] : (float)$product['price'];
             $subtotal = $unitPrice * $request['quantity'];
             $totalAmount += $subtotal;

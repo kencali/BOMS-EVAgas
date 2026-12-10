@@ -7,7 +7,7 @@
 //  No page reloads. Everything happens in one page with a modal.
 // ============================================================
 
-Auth.guard(['admin']);
+Auth.guard(['super_admin']);
 
 // ── State ─────────────────────────────────────────────────
 const currentUser  = Auth.getUser();

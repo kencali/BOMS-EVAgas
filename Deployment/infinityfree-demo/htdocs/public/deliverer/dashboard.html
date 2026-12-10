@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard · BOMS Deliverer</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/images/boms-favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet"/>
+  <link href="/assets/css/pages/deliverer-dashboard.css" rel="stylesheet" />
+  <link href="/assets/css/light-theme.css" rel="stylesheet" />
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+  <main class="main-content">
+
+    <div class="header-row">
+      <h1 class="page-title" id="greeting">Hello!</h1>
+      <p class="page-subtitle" id="dateLabel"></p>
+    </div>
+
+    <p class="helper-note"><span data-icon="truck" aria-hidden="true"></span><span>This route is the Admin-planned sequence for your assigned stops. It does not show live rider location.</span></p>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Pending</div>
+        <div class="stat-value amber" id="statPending">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">On the way</div>
+        <div class="stat-value blue" id="statOtw">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Delivered Today</div>
+        <div class="stat-value green" id="statDone">—</div>
+      </div>
+    </div>
+
+    <section class="rider-route-overview" aria-labelledby="dashboardRouteTitle">
+      <div class="route-overview-heading">
+        <div><h2 id="dashboardRouteTitle">My assigned route</h2><p id="dashboardRouteSummary">Loading assigned route…</p></div>
+        <a href="/public/deliverer/route.html" class="route-overview-link">Open My Route</a>
+      </div>
+      <div id="dashboardRouteEmpty" class="route-empty" hidden>No assigned route available. Assigned and confirmed stops will appear here after Admin plans a route.</div>
+      <div id="dashboardRouteMap" class="dashboard-route-map" aria-label="Assigned delivery route map"></div>
+      <ol id="dashboardRouteStops" class="dashboard-route-stops"></ol>
+    </section>
+
+  </main>
+</div>
+
+<script src="/assets/js/api.js"></script>
+<script src="/assets/js/auth.js"></script>
+<script src="/assets/js/components/icons.js"></script>
+<script src="/assets/js/components/mobile-navigation.js"></script>
+<script src="/assets/js/components/sidebar_deliverer.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/assets/js/components/rider-route-map.js"></script>
+<script src="/assets/js/deliverer/dashboard.js"></script>
+</body>
+</html>

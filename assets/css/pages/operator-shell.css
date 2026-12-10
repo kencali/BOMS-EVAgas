@@ -1,0 +1,85 @@
+/* Shared Branch Operator page chrome. Mirrors the compact Super Admin header
+   without changing the role-specific page content beneath it. */
+body.is-operator .main-content > .header-row {
+    margin: -2rem -2.5rem 1.35rem;
+    padding: 1.05rem 2.5rem .9rem;
+    background: linear-gradient(90deg, #fff 0%, #fff 58%, #f2faf8 100%);
+    border-bottom: 1px solid var(--border);
+}
+
+body.is-operator .header-row .page-title { margin: 0; font-size: 1.65rem; }
+body.is-operator .header-row .page-subtitle { margin: .32rem 0 0; max-width: 760px; font-size: .88rem; }
+body.is-operator .operator-pos-content { display: flex; flex-direction: column; gap: 1rem; overflow: visible; }
+
+/* The product catalog flows from the toolbar. Only the cart needs a bounded
+   desktop panel; reserving viewport height for the catalog pushed its cards
+   to the bottom of the screen. */
+@media (min-width: 769px) {
+    body.is-operator .operator-pos-content .pos-layout {
+        align-items: start;
+        min-height: 0;
+        height: auto;
+    }
+    body.is-operator .operator-pos-content .products-panel {
+        display: block;
+        min-height: 0;
+        overflow: visible;
+    }
+    body.is-operator .operator-pos-content .panel-header {
+        margin-bottom: .55rem;
+    }
+    body.is-operator .operator-pos-content .sale-type-hint {
+        margin: 0 0 1rem;
+    }
+    body.is-operator .operator-pos-content .product-grid {
+        height: auto;
+        min-height: 0;
+        max-height: none;
+        margin-top: 1rem;
+        overflow: visible;
+        align-content: start;
+    }
+    body.is-operator .operator-pos-content .cart-panel {
+        position: sticky;
+        top: 1rem;
+        min-height: 26rem;
+        height: min(34rem, calc(100dvh - 13rem));
+    }
+}
+
+/* Match the account block used by the Super Admin sidebar. */
+.operator-sidebar .sidebar-footer { padding: 1rem 1.25rem !important; background: #f4fbfa !important; border-top: 1px solid #d9ebe8 !important; }
+.operator-sidebar .sidebar-user { margin-bottom: .8rem !important; }
+.operator-sidebar .user-avatar { width: 32px !important; height: 32px !important; background: #005b5b !important; color: #fff !important; }
+.operator-sidebar .user-name { font-size: .86rem !important; font-weight: 700 !important; color: #183735 !important; }
+.operator-sidebar .user-role { font-size: .74rem !important; color: #5b7774 !important; }
+.operator-sidebar .btn-logout { min-height: 2.4rem !important; border: 1px solid #ffc6c0 !important; background: #fff7f5 !important; color: #dc4034 !important; border-radius: 8px !important; font-size: .78rem !important; font-weight: 600 !important; }
+.operator-sidebar .btn-logout:hover { background: #fff0ed !important; }
+
+@media (max-width: 768px) {
+    body.is-operator .main-content > .header-row {
+        margin: -1.15rem -1rem 1.15rem;
+        padding: .9rem 1rem .8rem;
+    }
+    body.is-operator .header-row .page-title { font-size: 1.4rem; }
+
+    /* Keep the pricing choice readable on narrow phones: controls first,
+       search on its own row, then the explanatory note. */
+    body.is-operator .operator-pos-content .products-panel { gap: .65rem; }
+    body.is-operator .operator-pos-content .panel-header { gap: .5rem; }
+    body.is-operator .operator-pos-content .search-wrap {
+        flex: 1 0 100%;
+        min-width: 0;
+        order: 3;
+    }
+    body.is-operator .operator-pos-content .sale-type-hint {
+        margin: 0 0 .8rem;
+        line-height: 1.4;
+    }
+    body.is-operator .operator-pos-content .product-tile {
+        grid-template-columns: minmax(0, 1fr) 3.25rem;
+        gap: .3rem;
+        padding: .65rem;
+    }
+    body.is-operator .operator-pos-content .tile-image img { max-height: 4.25rem; }
+}

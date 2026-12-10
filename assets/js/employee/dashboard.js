@@ -1,4 +1,4 @@
-Auth.guard(['employee']);
+Auth.guard(['branch_operator']);
 
 const peso = v => '₱' + Number(v).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 

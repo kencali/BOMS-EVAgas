@@ -21,7 +21,7 @@
 //   DELETE employees/index.php?id=N                  → deactivate
 // ============================================================
 
-Auth.guard(['admin']);
+Auth.guard(['super_admin']);
 
 // ── Module-level state ─────────────────────────────────────
 const currentUser   = Auth.getUser();

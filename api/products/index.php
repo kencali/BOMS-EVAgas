@@ -20,6 +20,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../helpers/response.php';
 require_once __DIR__ . '/../helpers/auth_check.php';
+require_once __DIR__ . '/../helpers/operations_audit.php';
 
 setJsonHeaders();
 
@@ -29,12 +30,17 @@ $method = $_SERVER['REQUEST_METHOD'];
 // GET is allowed for both admin and employee (POS needs product list)
 // All writes are admin-only
 if ($method === 'GET') {
-    $user = requireAuth(['admin', 'employee']);
+    $user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 } else {
-    $user = requireAuth('admin');
+    $user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 }
 
 $db = getDB();
+$requestedWriteBranch = static function (array $body) use ($user): int {
+    $branchId = isset($body['branch_id']) ? (int)$body['branch_id'] : (int)$user['branch_id'];
+    requireBranchAccess($user, $branchId, 'write');
+    return $branchId;
+};
 
 // ── GET: List products or single product ──────────────────
 if ($method === 'GET') {
@@ -42,11 +48,13 @@ if ($method === 'GET') {
     // Single product by ID
     if (isset($_GET['id'])) {
         $stmt = $db->prepare("
-            SELECT id, product_name, category, price, stock, status, branch_id
+            SELECT id, product_name, category, price, exchange_price, stock, status, branch_id
             FROM products
             WHERE id = ? AND branch_id = ?
         ");
-        $stmt->execute([(int)$_GET['id'], $user['branch_id']]);
+        $branchId = isset($_GET['branch_id']) ? (int)$_GET['branch_id'] : (int)$user['branch_id'];
+        requireBranchAccess($user, $branchId, 'read');
+        $stmt->execute([(int)$_GET['id'], $branchId]);
         $product = $stmt->fetch();
 
         if (!$product) sendError('Product not found.', 404);
@@ -77,7 +85,7 @@ if ($method === 'GET') {
     $whereSQL = implode(' AND ', $where);
 
     $stmt = $db->prepare("
-        SELECT id, product_name, category, price, stock, status, branch_id
+        SELECT id, product_name, category, price, exchange_price, stock, status, branch_id
         FROM products
         WHERE $whereSQL
         ORDER BY product_name ASC
@@ -95,36 +103,47 @@ if ($method === 'GET') {
 // ── POST: Create new product ──────────────────────────────
 if ($method === 'POST') {
     $body = json_decode(file_get_contents('php://input'), true);
+    $writeBranchId = $requestedWriteBranch($body);
 
     $name     = trim($body['product_name'] ?? '');
     $category = trim($body['category']     ?? 'General');
     $price    = (float)($body['price']     ?? 0);
+    $exchangePrice = isset($body['exchange_price']) && $body['exchange_price'] !== ''
+        ? (float)$body['exchange_price'] : null;
     $stock    = (int)  ($body['stock']     ?? 0);
+    $isAccessory = strcasecmp($category, 'Accessories') === 0;
 
     // Validate
     if (empty($name))    sendError('Product name is required.');
     if ($price <= 0)     sendError('Price must be greater than zero.');
+    if (!$isAccessory && ($exchangePrice === null || $exchangePrice <= 0)) {
+        sendError('Cylinder products require a valid exchange price.');
+    }
+    if ($isAccessory) $exchangePrice = null;
     if ($stock  < 0)     sendError('Stock cannot be negative.');
 
     // Check for duplicate name in same branch
     $check = $db->prepare("SELECT id FROM products WHERE product_name = ? AND branch_id = ?");
-    $check->execute([$name, $user['branch_id']]);
+    $check->execute([$name, $writeBranchId]);
     if ($check->fetch()) sendError("A product named \"$name\" already exists in this branch.");
 
     $stmt = $db->prepare("
-        INSERT INTO products (product_name, category, price, stock, status, branch_id)
-        VALUES (?, ?, ?, ?, 'Active', ?)
+        INSERT INTO products (product_name, category, price, exchange_price, stock, status, branch_id)
+        VALUES (?, ?, ?, ?, ?, 'Active', ?)
     ");
-    $stmt->execute([$name, $category, $price, $stock, $user['branch_id']]);
+    $stmt->execute([$name, $category, $price, $exchangePrice, $stock, $writeBranchId]);
+    $newId = (int)$db->lastInsertId();
+    recordOperationsActivity($db, (int)$user['user_id'], $writeBranchId, 'Products', 'created', 'product', $newId, ['product_name' => $name, 'with_tank_price' => $price, 'exchange_price' => $exchangePrice, 'opening_stock' => $stock]);
 
     sendSuccess([
-        'id'           => (int)$db->lastInsertId(),
+        'id'           => $newId,
         'product_name' => $name,
         'category'     => $category,
         'price'        => $price,
+        'exchange_price' => $exchangePrice,
         'stock'        => $stock,
         'status'       => 'Active',
-        'branch_id'    => $user['branch_id'],
+        'branch_id'    => $writeBranchId,
     ], 201); // 201 = Created
 }
 
@@ -132,31 +151,41 @@ if ($method === 'POST') {
 if ($method === 'PUT') {
     $id   = (int)($_GET['id'] ?? 0);
     $body = json_decode(file_get_contents('php://input'), true);
+    $writeBranchId = $requestedWriteBranch($body);
 
     if (!$id) sendError('Product ID is required.');
 
     // Confirm it belongs to this admin's branch
-    $check = $db->prepare("SELECT id FROM products WHERE id = ? AND branch_id = ?");
-    $check->execute([$id, $user['branch_id']]);
-    if (!$check->fetch()) sendError('Product not found or not in your branch.', 404);
+    $check = $db->prepare("SELECT id, price, exchange_price, status FROM products WHERE id = ? AND branch_id = ?");
+    $check->execute([$id, $writeBranchId]);
+    $before = $check->fetch();
+    if (!$before) sendError('Product not found or not in your branch.', 404);
 
     $name     = trim($body['product_name'] ?? '');
     $category = trim($body['category']     ?? 'General');
     $price    = (float)($body['price']     ?? 0);
+    $exchangePrice = isset($body['exchange_price']) && $body['exchange_price'] !== ''
+        ? (float)$body['exchange_price'] : null;
     $stock    = (int)  ($body['stock']     ?? 0);
     $status   = in_array($body['status'] ?? '', ['Active','Inactive'])
                     ? $body['status'] : 'Active';
 
     if (empty($name)) sendError('Product name is required.');
     if ($price <= 0)  sendError('Price must be greater than zero.');
+    $isAccessory = strcasecmp($category, 'Accessories') === 0;
+    if (!$isAccessory && ($exchangePrice === null || $exchangePrice <= 0)) {
+        sendError('Cylinder products require a valid exchange price.');
+    }
+    if ($isAccessory) $exchangePrice = null;
     if ($stock  < 0)  sendError('Stock cannot be negative.');
 
     $stmt = $db->prepare("
         UPDATE products
-        SET product_name = ?, category = ?, price = ?, stock = ?, status = ?
+        SET product_name = ?, category = ?, price = ?, exchange_price = ?, stock = ?, status = ?
         WHERE id = ? AND branch_id = ?
     ");
-    $stmt->execute([$name, $category, $price, $stock, $status, $id, $user['branch_id']]);
+    $stmt->execute([$name, $category, $price, $exchangePrice, $stock, $status, $id, $writeBranchId]);
+    recordOperationsActivity($db, (int)$user['user_id'], $writeBranchId, 'Products', 'updated', 'product', $id, ['with_tank_price_before' => (float)$before['price'], 'with_tank_price_after' => $price, 'exchange_price_before' => $before['exchange_price'] === null ? null : (float)$before['exchange_price'], 'exchange_price_after' => $exchangePrice, 'status_before' => $before['status'], 'status_after' => $status]);
 
     sendSuccess(['updated' => true, 'id' => $id]);
 }
@@ -166,14 +195,18 @@ if ($method === 'PUT') {
 // that reference this product don't break.
 if ($method === 'DELETE') {
     $id = (int)($_GET['id'] ?? 0);
+    $body = json_decode(file_get_contents('php://input'), true);
+    $writeBranchId = $requestedWriteBranch($body);
     if (!$id) sendError('Product ID is required.');
 
-    $check = $db->prepare("SELECT id FROM products WHERE id = ? AND branch_id = ?");
-    $check->execute([$id, $user['branch_id']]);
-    if (!$check->fetch()) sendError('Product not found or not in your branch.', 404);
+    $check = $db->prepare("SELECT id, product_name FROM products WHERE id = ? AND branch_id = ?");
+    $check->execute([$id, $writeBranchId]);
+    $before = $check->fetch();
+    if (!$before) sendError('Product not found or not in your branch.', 404);
 
     $stmt = $db->prepare("UPDATE products SET status = 'Inactive' WHERE id = ?");
     $stmt->execute([$id]);
+    recordOperationsActivity($db, (int)$user['user_id'], $writeBranchId, 'Products', 'deactivated', 'product', $id, ['product_name' => $before['product_name']]);
 
     sendSuccess(['deleted' => true, 'id' => $id]);
 }

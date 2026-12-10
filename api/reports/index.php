@@ -20,7 +20,7 @@ require_once __DIR__ . '/../helpers/auth_check.php';
 
 setJsonHeaders();
 
-$user   = requireAuth('admin');
+$user   = requireAuth(BOMS_ROLE_SUPER_ADMIN);
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method !== 'GET') sendError('Method not allowed.', 405);
@@ -220,7 +220,10 @@ if ($type === 'inventory') {
                       AND stock  > 0    THEN 1 ELSE 0 END)       AS low_stock,
             SUM(CASE WHEN stock  > 5    THEN 1 ELSE 0 END)       AS ok_stock,
             COALESCE(SUM(stock), 0)                              AS total_units,
-            COALESCE(SUM(stock * price), 0)                      AS stock_value
+            COALESCE(SUM(stock * CASE
+                WHEN LOWER(category) = 'accessories' THEN price
+                WHEN exchange_price IS NOT NULL AND exchange_price > 0 THEN exchange_price
+                ELSE price END), 0)                              AS stock_value
         FROM products
         WHERE branch_id = ? AND status = 'Active'
     ");
@@ -230,8 +233,13 @@ if ($type === 'inventory') {
     // Full product list with stock level
     $prodStmt = $db->prepare("
         SELECT
-            product_name, category, stock, price,
-            (stock * price) AS stock_value
+            product_name, category, stock, price, exchange_price,
+            CASE WHEN LOWER(category) = 'accessories' THEN price
+                 WHEN exchange_price IS NOT NULL AND exchange_price > 0 THEN exchange_price
+                 ELSE price END AS default_price,
+            (stock * CASE WHEN LOWER(category) = 'accessories' THEN price
+                 WHEN exchange_price IS NOT NULL AND exchange_price > 0 THEN exchange_price
+                 ELSE price END) AS stock_value
         FROM products
         WHERE branch_id = ? AND status = 'Active'
         ORDER BY stock ASC, product_name ASC

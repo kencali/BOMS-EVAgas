@@ -19,7 +19,7 @@
 //   DELETE expenses/index.php?id=N
 // ============================================================
 
-Auth.guard(['admin']);
+Auth.guard(['super_admin']);
 
 // ── Module-level state ─────────────────────────────────────
 const currentUser  = Auth.getUser();

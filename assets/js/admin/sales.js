@@ -1,4 +1,4 @@
-Auth.guard(['admin']);
+Auth.guard(['super_admin']);
 
 const peso = v => '₱' + Number(v).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 const currentUser = Auth.getUser();

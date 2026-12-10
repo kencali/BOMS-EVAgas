@@ -44,10 +44,6 @@ function completeDelivery(PDO $db, int $deliveryId, array $user): array {
             throw new RuntimeException('Delivery not found or not in your branch.');
         }
 
-        if ($user['role'] === 'deliverer' && (int)$delivery['assigned_to'] !== (int)$user['user_id']) {
-            throw new RuntimeException('Delivery not found or not assigned to you.');
-        }
-
         if ((int)$delivery['sale_confirmed'] === 1 || $delivery['delivery_status'] === 'Delivered') {
             throw new RuntimeException('This delivery has already been completed. No additional sale was created.');
         }
@@ -67,7 +63,7 @@ function completeDelivery(PDO $db, int $deliveryId, array $user): array {
         }
 
         $productStmt = $db->prepare("
-            SELECT id, product_name, price, stock
+            SELECT id, product_name, category, price, exchange_price, stock
             FROM products
             WHERE id = ? AND branch_id = ? AND status = 'Active'
             FOR UPDATE
@@ -96,7 +92,16 @@ function completeDelivery(PDO $db, int $deliveryId, array $user): array {
             throw new RuntimeException('Could not generate a sale reference number. Please try again.');
         }
 
-        $totalAmount = (float)$product['price'] * (int)$delivery['quantity'];
+        // Every new request carries a server-validated snapshot. Older
+        // internal orders default to the exchange price for cylinders, while
+        // accessories retain their standard price. Sale items stay immutable.
+        $isAccessory = strcasecmp(trim((string)($product['category'] ?? '')), 'Accessories') === 0;
+        $defaultUnitPrice = !$isAccessory && $product['exchange_price'] !== null && (float)$product['exchange_price'] > 0
+            ? (float)$product['exchange_price'] : (float)$product['price'];
+        $unitPrice = $delivery['requested_unit_price'] !== null
+            ? (float)$delivery['requested_unit_price']
+            : $defaultUnitPrice;
+        $totalAmount = $unitPrice * (int)$delivery['quantity'];
         $saleStmt = $db->prepare("
             INSERT INTO sales
                 (reference_no, branch_id, total_amount, amount_tendered,
@@ -121,7 +126,7 @@ function completeDelivery(PDO $db, int $deliveryId, array $user): array {
             $saleId,
             $delivery['product_id'],
             $delivery['quantity'],
-            $product['price'],
+            $unitPrice,
             $totalAmount,
         ]);
 
@@ -163,14 +168,14 @@ function completeDelivery(PDO $db, int $deliveryId, array $user): array {
 // ── Route: GET deliverer user list for dropdown ───────────
 // Called before auth check so we can reuse for both admin + employee
 if ($method === 'GET' && isset($_GET['deliverers'])) {
-    $user     = requireAuth(['admin', 'employee']);
+    $user     = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
     $branchId = isset($_GET['branch_id']) ? (int)$_GET['branch_id'] : $user['branch_id'];
     requireBranchAccess($user, $branchId, 'read');
 
     $stmt = $db->prepare("
         SELECT id, full_name
         FROM users
-        WHERE role = 'deliverer' AND branch_id = ?
+        WHERE role = 'branch_operator' AND branch_id = ? AND status = 'Active'
         ORDER BY full_name ASC
     ");
     $stmt->execute([$branchId]);
@@ -183,11 +188,11 @@ $action = $_GET['action'] ?? '';
 $customerRequestsReady = customerRequestSchemaReady($db);
 
 if ($method === 'GET' || $method === 'POST') {
-    $user = requireAuth(['admin', 'employee', 'deliverer']);
+    $user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 } elseif ($method === 'PUT' && $action === 'status') {
-    $user = requireAuth(['admin', 'deliverer']);
+    $user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 } elseif ($method === 'PUT' || $method === 'DELETE') {
-    $user = requireAuth('admin');
+    $user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 } else {
     sendError('Method not allowed.', 405);
 }
@@ -199,7 +204,7 @@ $customerFields = $customerRequestsReady
 // Lightweight, page-load notification metadata for the Admin sidebar. It reports
 // only the most recent customer-request submission; it is not a real-time feed.
 if ($method === 'GET' && $action === 'notification_customer_requests') {
-    if ($user['role'] !== 'admin') sendError('Access denied.', 403);
+    if ($user['role'] !== BOMS_ROLE_SUPER_ADMIN) sendError('Access denied.', 403);
     if (!$customerRequestsReady) sendSuccess(['latest_created_at' => null]);
     $branchId = isset($_GET['branch_id']) ? (int)$_GET['branch_id'] : (int)$user['branch_id'];
     requireBranchAccess($user, $branchId, 'read');
@@ -225,6 +230,8 @@ if ($method === 'GET' && isset($_GET['id'])) {
             d.location_confirmed,
             d.product_id,
             d.quantity,
+            d.requested_price_type,
+            d.requested_unit_price,
             d.delivery_status,
             d.assigned_to,
             d.notes,
@@ -244,14 +251,7 @@ if ($method === 'GET' && isset($_GET['id'])) {
 
     if (!$delivery) sendError('Delivery not found.', 404);
 
-    if ($user['role'] === 'employee' && (int)$delivery['branch_id'] !== (int)$user['branch_id']) {
-        sendError('You can only view deliveries from your own branch.', 403);
-    }
-
-    // Deliverer can only see their own deliveries
-    if ($user['role'] === 'deliverer' && (int)$delivery['assigned_to'] !== $user['user_id']) {
-        sendError('Access denied.', 403);
-    }
+    requireBranchAccess($user, (int)$delivery['branch_id'], 'read');
 
     sendSuccess($delivery);
 }
@@ -259,19 +259,11 @@ if ($method === 'GET' && isset($_GET['id'])) {
 // ── GET: List deliveries ──────────────────────────────────
 if ($method === 'GET') {
     $branchId = isset($_GET['branch_id']) ? (int)$_GET['branch_id'] : $user['branch_id'];
-    if ($user['role'] === 'employee' && $branchId !== (int)$user['branch_id']) {
-        sendError('You can only view deliveries from your own branch.', 403);
-    }
     requireBranchAccess($user, $branchId, 'read');
 
-    // Deliverer only sees their own assigned deliveries
     $assignedFilter = '';
     $params         = [$branchId];
 
-    if ($user['role'] === 'deliverer') {
-        $assignedFilter = 'AND d.assigned_to = ?';
-        $params[]       = $user['user_id'];
-    }
 
     // Optional status filter
     $statusFilter = '';
@@ -296,6 +288,8 @@ if ($method === 'GET') {
             d.location_confirmed,
             d.product_id,
             d.quantity,
+            d.requested_price_type,
+            d.requested_unit_price,
             d.delivery_status,
             d.assigned_to,
             d.notes,
@@ -320,10 +314,6 @@ if ($method === 'GET') {
     // Count per status for the summary badges
     $countAssignedFilter = '';
     $countParams         = [$branchId];
-    if ($user['role'] === 'deliverer') {
-        $countAssignedFilter = 'AND assigned_to = ?';
-        $countParams[]       = $user['user_id'];
-    }
 
     $countStmt = $db->prepare("
         SELECT delivery_status, COUNT(*) AS cnt
@@ -358,7 +348,10 @@ if ($method === 'POST') {
     $customerAddress = trim($body['customer_address'] ?? '');
     $productId       = (int)($body['product_id']      ?? 0);
     $quantity        = (int)($body['quantity']         ?? 1);
-    $assignedTo      = !empty($body['assigned_to']) ? (int)$body['assigned_to'] : null;
+    $priceOption     = trim((string)($body['price_option'] ?? ''));
+    // An order defaults to the authenticated operator. A Branch Operator may
+    // deliberately hand it to another active operator in the same branch.
+    $assignedTo      = !empty($body['assigned_to']) ? (int)$body['assigned_to'] : (int)$user['user_id'];
     $notes           = trim($body['notes']            ?? '');
 
     // Validation
@@ -367,9 +360,13 @@ if ($method === 'POST') {
     if ($productId <= 0)         sendError('Please select a product.');
     if ($quantity  <= 0)         sendError('Quantity must be at least 1.');
 
+    $assignee = $db->prepare("SELECT id FROM users WHERE id = ? AND role = 'branch_operator' AND branch_id = ? AND status = 'Active'");
+    $assignee->execute([$assignedTo, $user['branch_id']]);
+    if (!$assignee->fetch()) sendError('Select an active Branch Operator from your branch.');
+
     // Confirm product exists and belongs to branch
     $pStmt = $db->prepare("
-        SELECT id, product_name, stock
+        SELECT id, product_name, category, price, exchange_price, stock
         FROM products
         WHERE id = ? AND branch_id = ? AND status = 'Active'
     ");
@@ -381,13 +378,26 @@ if ($method === 'POST') {
         sendError("Not enough stock for \"{$product['product_name']}\". Available: {$product['stock']}.");
     }
 
+    $isAccessory = strcasecmp(trim((string)($product['category'] ?? '')), 'Accessories') === 0;
+    $hasExchangePrice = $product['exchange_price'] !== null && (float)$product['exchange_price'] > 0;
+    if ($isAccessory) {
+        $priceOption = 'standard';
+        $selectedUnitPrice = (float)$product['price'];
+    } else {
+        if ($priceOption === '') $priceOption = 'exchange';
+        if (!in_array($priceOption, ['exchange', 'with_tank'], true) || !$hasExchangePrice) {
+            sendError('Select a configured exchange or with-tank price for this cylinder.');
+        }
+        $selectedUnitPrice = $priceOption === 'exchange' ? (float)$product['exchange_price'] : (float)$product['price'];
+    }
+
     $stmt = $db->prepare("
         INSERT INTO deliveries
             (branch_id, customer_name, customer_phone, customer_address,
-             product_id, quantity, delivery_status, assigned_to, notes,
+             product_id, quantity, requested_price_type, requested_unit_price, delivery_status, assigned_to, notes,
              created_by, created_at)
         VALUES
-            (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, NOW())
+            (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, NOW())
     ");
     $stmt->execute([
         $user['branch_id'],
@@ -396,6 +406,8 @@ if ($method === 'POST') {
         $customerAddress,
         $productId,
         $quantity,
+        $priceOption,
+        $selectedUnitPrice,
         $assignedTo,
         $notes ?: null,
         $user['user_id'],
@@ -456,7 +468,10 @@ if ($method === 'PUT' && $action !== 'status') {
     $customerAddress = trim($body['customer_address'] ?? '');
     $productId       = (int)($body['product_id']      ?? 0);
     $quantity        = (int)($body['quantity']         ?? 1);
-    $assignedTo      = !empty($body['assigned_to']) ? (int)$body['assigned_to'] : null;
+    $priceOption     = trim((string)($body['price_option'] ?? ''));
+    // Preserve the selected assignment only when it is an active operator in
+    // the authenticated user's branch; browser-supplied cross-branch IDs fail below.
+    $assignedTo      = !empty($body['assigned_to']) ? (int)$body['assigned_to'] : (int)$user['user_id'];
     $notes           = trim($body['notes']            ?? '');
     // Detail editing intentionally preserves the existing delivery status.
     $deliveryStatus = $existingDelivery['delivery_status'];
@@ -464,6 +479,25 @@ if ($method === 'PUT' && $action !== 'status') {
     if (empty($customerAddress)) sendError('Delivery address is required.');
     if ($productId <= 0)         sendError('Please select a product.');
     if ($quantity  <= 0)         sendError('Quantity must be at least 1.');
+
+    $productStmt = $db->prepare("SELECT id, category, price, exchange_price FROM products WHERE id = ? AND branch_id = ? AND status = 'Active'");
+    $productStmt->execute([$productId, $user['branch_id']]);
+    $product = $productStmt->fetch();
+    if (!$product) sendError('Product not found or inactive.');
+    $isAccessory = strcasecmp(trim((string)($product['category'] ?? '')), 'Accessories') === 0;
+    $hasExchangePrice = $product['exchange_price'] !== null && (float)$product['exchange_price'] > 0;
+    if ($isAccessory) {
+        $priceOption = 'standard';
+        $selectedUnitPrice = (float)$product['price'];
+    } else {
+        if ($priceOption === '') $priceOption = 'exchange';
+        if (!in_array($priceOption, ['exchange', 'with_tank'], true) || !$hasExchangePrice) sendError('Select a configured exchange or with-tank price for this cylinder.');
+        $selectedUnitPrice = $priceOption === 'exchange' ? (float)$product['exchange_price'] : (float)$product['price'];
+    }
+
+    $assignee = $db->prepare("SELECT id FROM users WHERE id = ? AND role = 'branch_operator' AND branch_id = ? AND status = 'Active'");
+    $assignee->execute([$assignedTo, $user['branch_id']]);
+    if (!$assignee->fetch()) sendError('Select an active Branch Operator from your branch.');
 
     $deliveredAt = 'NULL';
 
@@ -474,6 +508,8 @@ if ($method === 'PUT' && $action !== 'status') {
             customer_address = ?,
             product_id       = ?,
             quantity         = ?,
+            requested_price_type = ?,
+            requested_unit_price = ?,
             delivery_status  = ?,
             assigned_to      = ?,
             notes            = ?,
@@ -486,6 +522,8 @@ if ($method === 'PUT' && $action !== 'status') {
         $customerAddress,
         $productId,
         $quantity,
+        $priceOption,
+        $selectedUnitPrice,
         $deliveryStatus,
         $assignedTo,
         $notes ?: null,
@@ -511,21 +549,29 @@ if ($method === 'PUT' && $action === 'status') {
 
     $requestSelect = $customerRequestsReady ? ', request_status' : ", 'Approved' AS request_status";
     $check = $db->prepare("
-        SELECT id, delivery_status, sale_confirmed, assigned_to {$requestSelect}
+        SELECT id, delivery_status, sale_confirmed, assigned_to, location_confirmed {$requestSelect}
         FROM deliveries
         WHERE id = ? AND branch_id = ?
     ");
     $check->execute([$deliveryId, $user['branch_id']]);
     $existingDelivery = $check->fetch();
     if (!$existingDelivery) sendError('Delivery not found or not in your branch.', 404);
-    if ($user['role'] === 'deliverer' && (int)$existingDelivery['assigned_to'] !== (int)$user['user_id']) {
-        sendError('Delivery not found or not assigned to you.', 403);
-    }
     if ($existingDelivery['delivery_status'] === 'Delivered' || (int)$existingDelivery['sale_confirmed'] === 1) {
         sendError('This delivery has already been completed. No additional sale was created.');
     }
     if ($existingDelivery['request_status'] !== 'Approved') {
         sendError('This customer request must be approved before its delivery status can change.');
+    }
+
+    if ($deliveryStatus === 'On the way') {
+        if ($existingDelivery['delivery_status'] !== 'Pending') {
+            sendError('Only pending orders can be started.');
+        }
+        if ((int)$existingDelivery['location_confirmed'] !== 1) {
+            sendError('Confirm the delivery location before starting this delivery.');
+        }
+    } elseif ($deliveryStatus !== 'Delivered') {
+        sendError('Use Cancel Order to cancel an order.');
     }
 
     if ($deliveryStatus === 'Delivered') {

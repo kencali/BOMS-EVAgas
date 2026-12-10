@@ -49,4 +49,4 @@ VALUES
   
   (1, 'SuperAdvisor Person A',   'Supervisor', '09181234567', 'Brgy. 2, Malilipot, Albay', '2022-06-01', 700.00, 'Active'),
   (1, 'Deliverer Person A',    'Deliverer',  '09191234567', 'Brgy. 3, Malilipot, Albay', '2023-03-10', 500.00, 'Active'),
-  (2, 'Deliverer Person B',    'Deliverer',  '09211234567', 'Brgy. 2, Legazpi, Albay',   '2023-07-01', 500.00, 'Active');
+  (2, 'Deliverer Person B',    'Deliverer',  '09211234567', 'Brgy. 2, San Jose, Albay',   '2023-07-01', 500.00, 'Active');

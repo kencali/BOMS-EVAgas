@@ -10,8 +10,8 @@
 
 BOMS manages two EVA Gas Trading branches:
 
-- **Branch A — Malilipot, Albay**
-- **Branch B — Legazpi, Albay**
+- **Branch A — Loyola, Malilipot, Albay**
+- **Branch B — San Jose, Malilipot, Albay**
 
 It supports products and inventory, walk-in POS sales, delivery lifecycle management, rider assignment, route planning, employees, payroll, expenses, reports, and customer delivery requests.
 

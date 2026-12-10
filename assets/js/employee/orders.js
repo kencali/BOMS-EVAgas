@@ -1,5 +1,5 @@
 // Employee (and admin) can view today's sales
-Auth.guard(['employee', 'admin']);
+Auth.guard(['branch_operator', 'super_admin']);
 
 const peso = v =>
     '₱' + Number(v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -1,4 +1,4 @@
-Auth.guard(['admin']);
+Auth.guard(['super_admin']);
 
 const currentUser = Auth.getUser();
 let riders = [];

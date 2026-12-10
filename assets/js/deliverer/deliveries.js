@@ -1,5 +1,5 @@
 // ── Guard: deliverer only ──────────────────────────────────
-Auth.guard(['deliverer']);
+Auth.guard(['branch_operator']);
 
 // ── State ──────────────────────────────────────────────────
 let allDeliveries  = [];

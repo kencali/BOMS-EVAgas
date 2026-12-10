@@ -25,6 +25,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../helpers/response.php';
 require_once __DIR__ . '/../helpers/auth_check.php';
+require_once __DIR__ . '/../helpers/operations_audit.php';
 
 setJsonHeaders();
 
@@ -33,9 +34,9 @@ $db     = getDB();
 
 // ── Access control per method ──────────────────────────────
 if ($method === 'GET') {
-    $user = requireAuth(['admin', 'employee']);
+    $user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 } elseif ($method === 'PUT') {
-    $user = requireAuth('admin');
+    $user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 } else {
     sendError('Method not allowed.', 405);
 }
@@ -59,6 +60,10 @@ if ($method === 'GET') {
             p.product_name,
             p.category,
             p.price,
+            p.exchange_price,
+            CASE WHEN LOWER(p.category) = 'accessories' THEN p.price
+                 WHEN p.exchange_price IS NOT NULL AND p.exchange_price > 0 THEN p.exchange_price
+                 ELSE p.price END AS default_price,
             p.stock,
             p.status
         FROM products p
@@ -98,16 +103,6 @@ if ($method === 'PUT') {
     $productId = (int)($_GET['id'] ?? 0);
     if (!$productId) sendError('Product ID is required.');
 
-    // Confirm product belongs to admin's branch
-    $check = $db->prepare("
-        SELECT id, product_name, stock
-        FROM products
-        WHERE id = ? AND branch_id = ? AND status = 'Active'
-    ");
-    $check->execute([$productId, $user['branch_id']]);
-    $product = $check->fetch();
-    if (!$product) sendError('Product not found or not in your branch.', 404);
-
     $body          = json_decode(file_get_contents('php://input'), true);
     $adjustType    = $body['adjust_type'] ?? '';  // 'set' | 'add' | 'subtract'
     $adjustAmount  = (int)($body['amount'] ?? 0);
@@ -123,22 +118,25 @@ if ($method === 'PUT') {
         sendError('Amount must be greater than zero when adding or subtracting stock.');
     }
 
-    // Calculate new stock value
-    if ($adjustType === 'set') {
-        $newStock = $adjustAmount;
-    } elseif ($adjustType === 'add') {
-        $newStock = $product['stock'] + $adjustAmount;
-    } elseif ($adjustType === 'subtract') {
-        $newStock = $product['stock'] - $adjustAmount;
-        if ($newStock < 0) {
-            sendError("Cannot subtract {$adjustAmount} from current stock of {$product['stock']}.");
-        }
+    $db->beginTransaction();
+    try {
+        // Lock the row so a concurrent sale, transfer, or adjustment cannot overwrite it.
+        $check = $db->prepare("SELECT id, product_name, stock FROM products WHERE id = ? AND branch_id = ? AND status = 'Active' FOR UPDATE");
+        $check->execute([$productId, $user['branch_id']]);
+        $product = $check->fetch();
+        if (!$product) throw new RuntimeException('Product not found or not in your branch.');
+        if ($adjustType === 'set') $newStock = $adjustAmount;
+        elseif ($adjustType === 'add') $newStock = (int)$product['stock'] + $adjustAmount;
+        else { $newStock = (int)$product['stock'] - $adjustAmount; if ($newStock < 0) throw new RuntimeException("Cannot subtract {$adjustAmount} from current stock of {$product['stock']}."); }
+        $stmt = $db->prepare("UPDATE products SET stock = ? WHERE id = ? AND branch_id = ?");
+        $stmt->execute([$newStock, $productId, $user['branch_id']]);
+        recordInventoryMovement($db, (int)$user['branch_id'], $productId, 'Adjustment', (int)$product['stock'], $newStock, 'inventory_adjustment', null, $reason ?: null, (int)$user['user_id']);
+        recordOperationsActivity($db, (int)$user['user_id'], (int)$user['branch_id'], 'Inventory', 'adjusted', 'product', $productId, ['adjust_type' => $adjustType, 'old_stock' => (int)$product['stock'], 'new_stock' => $newStock]);
+        $db->commit();
+    } catch (Throwable $error) {
+        if ($db->inTransaction()) $db->rollBack();
+        sendError($error->getMessage(), str_contains($error->getMessage(), 'not found') ? 404 : 400);
     }
-
-    $stmt = $db->prepare("
-        UPDATE products SET stock = ? WHERE id = ? AND branch_id = ?
-    ");
-    $stmt->execute([$newStock, $productId, $user['branch_id']]);
 
     sendSuccess([
         'updated'       => true,

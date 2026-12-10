@@ -95,3 +95,23 @@ button, input, select, textarea { max-width: 100%; }
   .stats-grid, .summary-grid, .summary-row, .totals-row, .kpi-grid, .stats-row { grid-template-columns: 1fr !important; }
   .dashboard-kpi { min-height: 104px !important; }
 }
+
+/* Cross-role final safeguards. These intentionally do not change desktop
+   column counts; they only keep nested content inside its available width. */
+.main-content > *, .main-content section, .main-content form { min-width: 0; }
+.table-wrap, .data-table-wrap, .card:has(table), .table-card { max-width: 100%; overscroll-behavior-inline: contain; }
+@media (max-width: 768px) {
+  .main-content { padding-left: max(1rem, env(safe-area-inset-left)) !important; padding-right: max(1rem, env(safe-area-inset-right)) !important; }
+  .header-row, .page-header, .superadmin-toolbar, .toolbar, .controls-bar, .period-panel { width: 100%; min-width: 0; }
+  .header-row, .page-header { flex-wrap: wrap; }
+  .header-row > *, .page-header > *, .toolbar > *, .controls-bar > *, .period-panel > * { min-width: 0; }
+  .form-row, .form-grid, .access-form { min-width: 0; }
+  .form-row input, .form-row select, .form-row textarea, .form-grid input, .form-grid select, .form-grid textarea, .access-form input, .access-form select { width: 100%; min-width: 0; }
+  .modal-box { width: calc(100% - 2rem) !important; max-width: none !important; margin-inline: auto; padding: 1.15rem !important; }
+  .table-wrap, .data-table-wrap, .card:has(table), .table-card { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
+}
+@media (max-width: 430px) {
+  .main-content { padding-left: .85rem !important; padding-right: .85rem !important; }
+  .page-subtitle, .helper-note { overflow-wrap: anywhere; }
+  .btn-primary, .btn-secondary, .btn-danger, .btn-submit, .btn-add { min-height: 2.45rem; }
+}

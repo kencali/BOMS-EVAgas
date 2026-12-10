@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deliveries · BOMS Employee</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/images/boms-favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link href="/assets/css/pages/employee-deliveries.css" rel="stylesheet" />
+  <link href="/assets/css/light-theme.css" rel="stylesheet" />
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+  <main class="main-content">
+    <div class="header-row">
+      <div><h1 class="page-title">Deliveries</h1><p class="page-subtitle" id="branchLabel">Your branch deliveries</p></div>
+      <button class="btn-refresh" onclick="loadDeliveries()"><span data-icon="refresh" aria-hidden="true"></span> Refresh</button>
+    </div>
+    <p class="helper-note"><span data-icon="truck" aria-hidden="true"></span><span>View delivery details for your branch. Delivery completion and location confirmation remain controlled through the approved delivery workflow.</span></p>
+    <div class="toolbar">
+      <select id="statusFilter" class="filter-select" onchange="loadDeliveries()">
+        <option value="all">All statuses</option><option value="Pending">Pending</option><option value="On the way">On the way</option><option value="Delivered">Delivered</option><option value="Cancelled">Cancelled</option>
+      </select>
+      <span class="count-label" id="deliveryCount"></span>
+    </div>
+    <div class="card">
+      <table class="delivery-table"><thead><tr><th>Customer / Address</th><th>Product</th><th>Assigned rider</th><th>Status</th><th>Notes / Date</th></tr></thead><tbody id="deliveryTableBody"><tr><td colspan="5" class="empty">Loading deliveries...</td></tr></tbody></table>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/assets/js/api.js"></script>
+<script src="/assets/js/auth.js"></script>
+<script src="/assets/js/components/icons.js"></script>
+<script src="/assets/js/components/mobile-navigation.js"></script>
+<script src="/assets/js/components/sidebar_employee.js"></script>
+<script src="/assets/js/employee/deliveries.js"></script>
+</body>
+</html>

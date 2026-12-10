@@ -21,7 +21,7 @@
 //   DELETE payroll/index.php?id=N                   → delete draft
 // ============================================================
 
-Auth.guard(['admin']);
+Auth.guard(['super_admin']);
 
 // ── Module-level state ─────────────────────────────────────
 const currentUser  = Auth.getUser();

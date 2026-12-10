@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BOMS · EVA Gas Trading</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/images/boms-favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link href="/assets/css/pages/login.css" rel="stylesheet" />
+  <link href="/assets/css/responsive.css" rel="stylesheet" />
+  <link href="/assets/css/light-theme.css" rel="stylesheet" />
+</head>
+<body>
+
+<div class="page">
+
+  <!-- LEFT: Branding -->
+  <div class="brand-panel">
+    <span class="tagline">Business Operations Management System</span>
+    <h1>
+      EVA Gas Trading
+      <span>LPG</span>
+    </h1>
+    <p>
+      Centralized management for sales, inventory, deliveries, and payroll —
+      built for safer, smarter, and more efficient operations.
+    </p>
+
+    <div class="feature-list">
+      <div class="feature-item">
+        <span class="feature-icon" data-icon="cart" aria-hidden="true"></span>
+        <div>
+          <strong>Sales &amp; POS</strong>
+          <span>Process orders, payments, and generate receipts.</span>
+        </div>
+      </div>
+      <div class="feature-item">
+        <span class="feature-icon" data-icon="boxes" aria-hidden="true"></span>
+        <div>
+          <strong>Inventory</strong>
+          <span>Track stock levels and product availability.</span>
+        </div>
+      </div>
+      <div class="feature-item">
+        <span class="feature-icon" data-icon="truck" aria-hidden="true"></span>
+        <div>
+          <strong>Deliveries &amp; Operations</strong>
+          <span>Manage deliveries and assign staff.</span>
+        </div>
+      </div>
+      <div class="feature-item">
+        <span class="feature-icon" data-icon="users" aria-hidden="true"></span>
+        <div>
+          <strong>Payroll &amp; Employees</strong>
+          <span>Handle employees, payroll, and business expenses.</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <img class="gas-cylinder" src="/assets/images/gas-cylinder.png" alt="LPG cylinder" />
+
+  <!-- RIGHT: Login Form -->
+  <div class="form-panel">
+    <div class="form-card">
+
+      <p class="hello">Welcome back</p>
+      <h2>Sign in to BOMS</h2>
+
+      <!-- Error message box (hidden by default) -->
+      <div class="error-msg" id="errorMsg"></div>
+
+      <!-- Login form (no action — JS handles the submit) -->
+      <div class="field">
+        <label for="username">Username</label>
+        <input
+          type="text"
+          id="username"
+          placeholder="Enter your username"
+          autocomplete="username"
+        />
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input
+          type="password"
+          id="password"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+        />
+      </div>
+
+      <button class="btn-login" id="loginBtn" onclick="handleLogin()">
+        <span class="label">Sign In</span>
+        <span class="spinner"></span>
+      </button>
+
+      <p class="form-footer">
+        EVA Gas Trading · BOMS v2.1<br />
+        Malilipot, Albay
+      </p>
+
+    </div>
+  </div>
+</div>
+
+<!-- Scripts: api.js must come before auth.js -->
+<script src="/assets/js/api.js"></script>
+<script src="/assets/js/auth.js"></script>
+<script src="/assets/js/components/icons.js"></script>
+<script src="/assets/js/login.js"></script>
+
+</body>
+</html>

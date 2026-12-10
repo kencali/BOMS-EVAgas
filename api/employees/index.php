@@ -24,7 +24,7 @@ require_once __DIR__ . '/../helpers/auth_check.php';
 setJsonHeaders();
 
 // All employee operations are admin-only
-$user   = requireAuth('admin');
+$user   = requireAuth(BOMS_ROLE_SUPER_ADMIN);
 $method = $_SERVER['REQUEST_METHOD'];
 $db     = getDB();
 

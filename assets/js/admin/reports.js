@@ -35,7 +35,7 @@
 //   GET reports/index.php?type=inventory&branch_id=N
 // ============================================================
 
-Auth.guard(['admin']);
+Auth.guard(['super_admin']);
 
 // ── Module-level state ─────────────────────────────────────
 const currentUser = Auth.getUser();

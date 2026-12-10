@@ -20,7 +20,7 @@ const BomsRiderRouteMap = (() => {
         });
     }
 
-    function create(mapElementId) {
+    function create(mapElementId, options = {}) {
         const map = L.map(mapElementId).setView([13.3199218, 123.7398304], 13);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© OpenStreetMap contributors',
@@ -31,6 +31,19 @@ const BomsRiderRouteMap = (() => {
         function resize() {
             requestAnimationFrame(() => map.invalidateSize({ pan: false }));
         }
+
+        function actionMarkup(stop) {
+            if (typeof options.onStopAction !== 'function') return '';
+            if (stop.delivery_status === 'Pending') return `<br><button type="button" class="route-popup-action" data-route-action="start" data-delivery-id="${Number(stop.id)}">Start delivery</button>`;
+            if (stop.delivery_status === 'On the way') return `<br><button type="button" class="route-popup-action" data-route-action="deliver" data-delivery-id="${Number(stop.id)}">Mark delivered</button>`;
+            return '';
+        }
+
+        map.on('popupopen', event => {
+            event.popup.getElement()?.querySelectorAll('[data-route-action]').forEach(button => {
+                button.addEventListener('click', () => options.onStopAction(button.dataset.routeAction, Number(button.dataset.deliveryId)));
+            });
+        });
 
         function render(route) {
             if (layer) layer.remove();
@@ -48,9 +61,10 @@ const BomsRiderRouteMap = (() => {
             route.stops.forEach((stop, index) => {
                 const point = [Number(stop.latitude), Number(stop.longitude)];
                 points.push(point);
-                const marker = L.marker(point, { icon: markerIcon(index + 1), zIndexOffset: 1000 })
+                const markerKind = stop.delivery_status === 'Delivered' ? 'completed' : 'stop';
+                const marker = L.marker(point, { icon: markerIcon(index + 1, markerKind), zIndexOffset: 1000 })
                     .addTo(layer)
-                    .bindPopup(`<strong>${index + 1}. ${esc(stop.customer_name)}</strong><br>${esc(stop.customer_address)}<br>${esc(stop.delivery_status)}<br><small>Saved pin: ${esc(formatCoordinates(stop))}</small>`);
+                    .bindPopup(`<strong>${index + 1}. ${esc(stop.customer_name)}</strong><br>${esc(stop.customer_address)}<br>${esc(stop.delivery_status)}<br><small>${stop.notes ? `Notes: ${esc(stop.notes)}` : ''}</small>${actionMarkup(stop)}`);
                 stopMarkers[index] = marker;
             });
 

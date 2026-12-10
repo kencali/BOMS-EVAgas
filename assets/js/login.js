@@ -5,9 +5,8 @@
     const role  = localStorage.getItem('boms_role');
     if (token && role) {
       const map = {
-        admin:     '/BOMS-EVAgas/public/admin/dashboard.html',
-        employee:  '/BOMS-EVAgas/public/employee/dashboard.html',
-        deliverer: '/BOMS-EVAgas/public/deliverer/dashboard.html',
+        super_admin:     '/BOMS-EVAgas/public/superadmin/dashboard.html',
+        branch_operator: '/BOMS-EVAgas/public/operator/dashboard.html',
       };
       window.location.href = map[role] || '/BOMS-EVAgas/public/index.html';
     }

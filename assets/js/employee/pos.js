@@ -1,4 +1,4 @@
-Auth.guard(['employee', 'admin']);
+Auth.guard(['branch_operator', 'super_admin']);
 
 // ── State ──────────────────────────────────────────────────
 let products = [];

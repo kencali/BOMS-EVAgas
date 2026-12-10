@@ -10,7 +10,7 @@ require_once __DIR__ . '/../helpers/customer_requests.php';
 setJsonHeaders();
 $db = getDB();
 $method = $_SERVER['REQUEST_METHOD'];
-$branchId = (int)(bomsEnvValue('BOMS_CUSTOMER_BRANCH_ID') ?? '1');
+$defaultBranchId = (int)(bomsEnvValue('BOMS_CUSTOMER_BRANCH_ID') ?? '1');
 
 function customerError(string $message, int $code = 400): never { sendError($message, $code); }
 function customerJsonRequest(): array {
@@ -35,9 +35,65 @@ function validCustomerPhone(string $phone): bool {
     $digits = preg_replace('/\D+/', '', $phone);
     return (bool)preg_match('/^(?:0?9\d{9}|639\d{9})$/', $digits);
 }
+function customerBranches(PDO $db): array {
+    $stmt = $db->query("SELECT b.id, b.branch_name, b.address, b.phone, l.location_name, l.latitude, l.longitude
+        FROM branches b
+        INNER JOIN branch_locations l ON l.branch_id = b.id
+        WHERE b.status = 'Active'
+        ORDER BY b.id");
+    $branches = $stmt->fetchAll();
+    foreach ($branches as &$branch) $branch['service_area'] = bomsBranchServiceAreaLabel((int)$branch['id']);
+    unset($branch);
+    return $branches;
+}
+function customerBranch(PDO $db, int $branchId): array {
+    $stmt = $db->prepare("SELECT b.id, b.branch_name, b.address, b.phone, l.location_name, l.latitude, l.longitude
+        FROM branches b
+        INNER JOIN branch_locations l ON l.branch_id = b.id
+        WHERE b.id = ? AND b.status = 'Active'
+        LIMIT 1");
+    $stmt->execute([$branchId]);
+    $branch = $stmt->fetch();
+    if (!$branch) customerError('The selected branch is not available for customer requests.', 422);
+    return $branch;
+}
+function customerSelectedBranchId(int $fallback): int {
+    $value = filter_var($_GET['branch_id'] ?? $fallback, FILTER_VALIDATE_INT);
+    return $value !== false && $value > 0 ? (int)$value : $fallback;
+}
+function customerFormattedLocationAddress(array $place): string {
+    $address = $place['address'] ?? [];
+    $street = trim(implode(' ', array_filter([$address['house_number'] ?? '', $address['road'] ?? ''])));
+    $parts = array_filter([
+        $street,
+        $address['neighbourhood'] ?? '',
+        $address['suburb'] ?? '',
+        $address['village'] ?? '',
+        $address['barangay'] ?? '',
+        $address['town'] ?? ($address['city'] ?? ($address['municipality'] ?? '')),
+        $address['province'] ?? '',
+    ], fn($part) => trim((string)$part) !== '');
+    $unique = [];
+    foreach ($parts as $part) {
+        $key = mb_strtolower(trim((string)$part));
+        if (!isset($unique[$key])) $unique[$key] = trim((string)$part);
+    }
+    return implode(', ', $unique) ?: trim((string)($place['display_name'] ?? ''));
+}
+
+if ($method === 'GET' && ($_GET['action'] ?? '') === 'branches') {
+    $branches = customerBranches($db);
+    if (!$branches) customerError('No customer delivery branches are currently available.', 503);
+    $hasDefault = (bool)array_filter($branches, fn($branch) => (int)$branch['id'] === $defaultBranchId);
+    sendSuccess(['branches' => $branches, 'default_branch_id' => $hasDefault ? $defaultBranchId : (int)$branches[0]['id']]);
+}
 
 if ($method === 'GET' && ($_GET['action'] ?? '') === 'products') {
-    $products = $db->prepare("SELECT id, product_name, category, price FROM products WHERE branch_id = ? AND status = 'Active' AND stock > 0 ORDER BY product_name ASC");
+    // Active catalog items remain visible even when their current stock is zero;
+    // `orderable` prevents the browser from submitting an unavailable product.
+    $branchId = customerSelectedBranchId($defaultBranchId);
+    customerBranch($db, $branchId);
+    $products = $db->prepare("SELECT id, product_name, category, price, exchange_price, stock, (stock > 0) AS orderable FROM products WHERE branch_id = ? AND status = 'Active' ORDER BY product_name ASC");
     $products->execute([$branchId]);
     sendSuccess(['products' => $products->fetchAll()]);
 }
@@ -45,10 +101,12 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'products') {
 if ($method === 'GET' && ($_GET['action'] ?? '') === 'location_search') {
     $query = trim((string)($_GET['q'] ?? ''));
     if (mb_strlen($query) < 3 || mb_strlen($query) > 160) customerError('Enter at least three characters to search for a location.');
+    $branchId = customerSelectedBranchId($defaultBranchId);
+    customerBranch($db, $branchId);
     try {
         customerPublicRateLimit($db, 'location-search', 20, 900);
-        $places = bomsGeocodeRequest('/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=ph&q=' . rawurlencode($query . ', Malilipot, Albay, Philippines'));
-        $places = array_values(array_filter($places, 'bomsIsMalilipot'));
+        $places = bomsGeocodeRequest('/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=ph&q=' . rawurlencode($query . ', Albay, Philippines'));
+        $places = array_values(array_filter($places, fn($place) => bomsIsBranchServiceLocation($place, $branchId)));
         sendSuccess(['locations' => array_map(fn($place) => [
             'label' => $place['display_name'],
             'latitude' => (float)$place['lat'],
@@ -58,6 +116,25 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'location_search') {
         customerError($error->getMessage(), 429);
     } catch (RuntimeException $error) {
         customerError($error->getMessage(), 503);
+    }
+}
+
+if ($method === 'GET' && ($_GET['action'] ?? '') === 'location_reverse') {
+    $latitude = filter_var($_GET['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
+    $longitude = filter_var($_GET['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+    $branchId = customerSelectedBranchId($defaultBranchId);
+    if ($latitude === false || $longitude === false) customerError('A valid map location is required.');
+    customerBranch($db, $branchId);
+    try {
+        customerPublicRateLimit($db, 'location-reverse', 30, 900);
+        $place = bomsValidateBranchServiceCoordinates((float)$latitude, (float)$longitude, $branchId);
+        $address = customerFormattedLocationAddress($place);
+        if ($address === '') customerError('No address could be found for this map location.', 404);
+        sendSuccess(['address' => $address]);
+    } catch (CustomerRateLimitException $error) {
+        customerError($error->getMessage(), 429);
+    } catch (RuntimeException $error) {
+        customerError($error->getMessage(), str_contains($error->getMessage(), 'unavailable') ? 503 : 400);
     }
 }
 
@@ -85,6 +162,8 @@ $phone = trim((string)($body['customer_phone'] ?? ''));
 $address = trim((string)($body['customer_address'] ?? ''));
 $notes = trim((string)($body['notes'] ?? ''));
 $productId = (int)($body['product_id'] ?? 0);
+$priceOption = trim((string)($body['price_option'] ?? ''));
+$branchId = filter_var($body['branch_id'] ?? null, FILTER_VALIDATE_INT);
 $quantity = (int)($body['quantity'] ?? 0);
 $latitude = filter_var($body['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
 $longitude = filter_var($body['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
@@ -96,12 +175,14 @@ if (mb_strlen($name) < 2 || mb_strlen($name) > 100) customerError('Enter a valid
 if (!validCustomerPhone($phone)) customerError('Enter a valid Philippine mobile number.');
 if (mb_strlen($address) < 5 || mb_strlen($address) > 1000) customerError('Enter a complete delivery address.');
 if ($productId <= 0 || $quantity < 1 || $quantity > 50) customerError('Select a product and a quantity from 1 to 50.');
+if ($branchId === false || $branchId === null || $branchId < 1) customerError('Choose the branch that will handle this request.');
 if ($latitude === false || $longitude === false) customerError('Choose a delivery location on the map.');
 if (!preg_match('/^[a-f0-9-]{36}$/i', $token)) customerError('Invalid request token. Refresh the page and try again.');
 
 try {
     customerRequestRateLimit($db);
-    bomsValidateMalilipotCoordinates((float)$latitude, (float)$longitude);
+    customerBranch($db, (int)$branchId);
+    bomsValidateBranchServiceCoordinates((float)$latitude, (float)$longitude, (int)$branchId);
     $db->beginTransaction();
     $duplicate = $db->prepare('SELECT customer_reference FROM deliveries WHERE customer_request_token = ? FOR UPDATE');
     $duplicate->execute([$token]);
@@ -110,13 +191,25 @@ try {
         sendSuccess(['reference' => $existing['customer_reference'], 'duplicate' => true]);
     }
 
-    $product = $db->prepare("SELECT id FROM products WHERE id = ? AND branch_id = ? AND status = 'Active' AND stock >= ? FOR UPDATE");
+    $product = $db->prepare("SELECT id, product_name, price, exchange_price FROM products WHERE id = ? AND branch_id = ? AND status = 'Active' AND stock >= ? FOR UPDATE");
     $product->execute([$productId, $branchId, $quantity]);
-    if (!$product->fetch()) throw new RuntimeException('The selected product is unavailable in the requested quantity.');
+    $product = $product->fetch();
+    if (!$product) throw new RuntimeException('The selected product is unavailable in the requested quantity.');
+
+    $hasExchangePrice = $product['exchange_price'] !== null && (float)$product['exchange_price'] > 0;
+    if ($hasExchangePrice) {
+        if (!in_array($priceOption, ['exchange', 'with_tank'], true)) {
+            throw new RuntimeException('Select whether you need an exchange or a cylinder with tank.');
+        }
+        $selectedUnitPrice = $priceOption === 'exchange' ? (float)$product['exchange_price'] : (float)$product['price'];
+    } else {
+        if ($priceOption !== 'standard') throw new RuntimeException('Select the listed price option for this product.');
+        $selectedUnitPrice = (float)$product['price'];
+    }
 
     $reference = customerReference($db);
-    $insert = $db->prepare("INSERT INTO deliveries (branch_id, customer_name, customer_phone, customer_reference, request_source, request_status, customer_request_token, customer_address, latitude, longitude, submitted_latitude, submitted_longitude, location_confirmed, product_id, quantity, delivery_status, assigned_to, notes, created_by, created_at) VALUES (?, ?, ?, ?, 'Customer', 'Pending Review', ?, ?, ?, ?, ?, ?, 0, ?, ?, 'Pending', NULL, ?, NULL, NOW())");
-    $insert->execute([$branchId, $name, $phone, $reference, $token, $address, $latitude, $longitude, $latitude, $longitude, $productId, $quantity, $notes ?: null]);
+    $insert = $db->prepare("INSERT INTO deliveries (branch_id, customer_name, customer_phone, customer_reference, request_source, request_status, customer_request_token, customer_address, latitude, longitude, submitted_latitude, submitted_longitude, location_confirmed, product_id, quantity, requested_price_type, requested_unit_price, delivery_status, assigned_to, notes, created_by, created_at) VALUES (?, ?, ?, ?, 'Customer', 'Pending Review', ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'Pending', NULL, ?, NULL, NOW())");
+    $insert->execute([$branchId, $name, $phone, $reference, $token, $address, $latitude, $longitude, $latitude, $longitude, $productId, $quantity, $priceOption, $selectedUnitPrice, $notes ?: null]);
     $deliveryId = (int)$db->lastInsertId();
     $db->commit();
     sendSuccess(['reference' => $reference, 'delivery_id' => $deliveryId, 'request_status' => 'Pending Review'], 201);

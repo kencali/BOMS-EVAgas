@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard · BOMS Branch Operator</title>
+  <link rel="icon" type="image/svg+xml" href="/BOMS-EVAgas/assets/images/boms-favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- Chart.js from CDN -->
+  <script src="/BOMS-EVAgas/assets/js/chart.js"></script>
+
+  <link href="/BOMS-EVAgas/assets/css/pages/admin-dashboard.css" rel="stylesheet" />
+  <link href="/BOMS-EVAgas/assets/css/light-theme.css" rel="stylesheet" />
+</head>
+<body>
+
+<!-- ── Layout shell ───────────────────────────────────────── -->
+<div class="layout">
+
+  <!-- Sidebar renders here via sidebar.js -->
+  <div id="sidebar"></div>
+
+  <!-- ── Main Content ─────────────────────────────────────── -->
+  <main class="main-content">
+
+    <!-- Page header + branch switcher -->
+    <div class="header-row">
+      <div>
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-subtitle">Branch sales, inventory, deliveries, and route overview</p>
+      </div>
+
+      <!-- Branch A / Branch B toggle -->
+      <div class="branch-switcher">
+        <span id="viewingBadge" class="branch-view-badge own">Branch A (your branch)</span>
+        <button class="branch-btn active" data-branch="1" onclick="switchBranch(1)">Branch A</button>
+        <button class="branch-btn"        data-branch="2" onclick="switchBranch(2)">Branch B</button>
+      </div>
+    </div>
+
+    <p class="helper-note"><span data-icon="chart" aria-hidden="true"></span><span>Dashboard figures summarize recorded transactions for the selected branch. Use the module pages to review the underlying records.</span></p>
+
+    <!-- ── Stat Cards ──────────────────────────────────────── -->
+    <div class="stats-grid">
+
+      <div class="stat-card dashboard-kpi kpi-sales" id="stat-sales">
+        <span class="dashboard-kpi-icon" data-icon="receipt" aria-hidden="true"></span>
+        <div class="stat-label">Total Sales</div>
+        <div class="stat-value color-green">---</div>
+      </div>
+
+      <div class="stat-card dashboard-kpi kpi-sales" id="stat-today-sales">
+        <span class="dashboard-kpi-icon" data-icon="wallet" aria-hidden="true"></span>
+        <div class="stat-label">Today's Sales</div>
+        <div class="stat-value color-green">---</div>
+      </div>
+
+      <div class="stat-card dashboard-kpi kpi-expenses" id="stat-expenses">
+        <span class="dashboard-kpi-icon" data-icon="wallet" aria-hidden="true"></span>
+        <div class="stat-label">Total Expenses</div>
+        <div class="stat-value color-red">---</div>
+      </div>
+
+      <div class="stat-card dashboard-kpi kpi-income" id="stat-income">
+        <span class="dashboard-kpi-icon" data-icon="chart" aria-hidden="true"></span>
+        <div class="stat-label">Net Income</div>
+        <div class="stat-value color-green">---</div>
+      </div>
+
+      <div class="stat-card dashboard-kpi kpi-products" id="stat-products">
+        <span class="dashboard-kpi-icon" data-icon="boxes" aria-hidden="true"></span>
+        <div class="stat-label">Total Products</div>
+        <div class="stat-value color-blue">---</div>
+      </div>
+
+      <div class="stat-card dashboard-kpi kpi-employees" id="stat-employees">
+        <span class="dashboard-kpi-icon" data-icon="users" aria-hidden="true"></span>
+        <div class="stat-label">Active Employees</div>
+        <div class="stat-value color-amber">---</div>
+      </div>
+
+      <div class="stat-card dashboard-kpi kpi-deliveries" id="stat-deliveries">
+        <span class="dashboard-kpi-icon" data-icon="truck" aria-hidden="true"></span>
+        <div class="stat-label">Pending Deliveries</div>
+        <div class="stat-value color-red">---</div>
+      </div>
+
+    </div><!-- /stats-grid -->
+
+    <!-- ── Bottom row: Chart + Low Stock ──────────────────── -->
+    <div class="bottom-row">
+
+      <!-- Monthly Sales Chart -->
+      <div class="card">
+        <div class="card-title">
+          Monthly Sales Overview
+          <span>Last 12 months</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="salesChart"></canvas>
+          <div id="chartEmpty">No sales data yet.</div>
+        </div>
+      </div>
+
+      <!-- Low Stock Warning -->
+      <div class="card">
+        <div class="card-title">
+          Low Stock Alert
+          <span>≤ 5 units</span>
+        </div>
+        <table class="low-stock-table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Stock</th>
+            </tr>
+          </thead>
+          <tbody id="lowStockBody">
+            <tr><td colspan="2" style="text-align:center;color:#9E9B92;padding:1.5rem;">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div><!-- /bottom-row -->
+
+  </main>
+</div>
+
+<!-- Toast notification (used by showToast()) -->
+<div class="toast" id="toast"></div>
+
+<!-- Script load order matters: api → auth → sidebar → page logic -->
+<script src="/BOMS-EVAgas/assets/js/api.js"></script>
+<script src="/BOMS-EVAgas/assets/js/auth.js"></script>
+<script src="/BOMS-EVAgas/assets/js/components/icons.js"></script>
+<script src="/BOMS-EVAgas/assets/js/components/mobile-navigation.js"></script>
+<script src="/BOMS-EVAgas/assets/js/components/sidebar_operator.js"></script>
+<script src="/BOMS-EVAgas/assets/js/operator/dashboard.js"></script>
+
+</body>
+</html>

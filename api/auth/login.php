@@ -53,9 +53,8 @@ clearFailedLogins($db, $username);
 
 // Determine where to redirect after login based on role
 $redirectMap = [
-    'admin'     => '/BOMS-EVAgas/public/admin/dashboard.html',
-    'employee'  => '/BOMS-EVAgas/public/employee/dashboard.html',
-    'deliverer' => '/BOMS-EVAgas/public/deliverer/dashboard.html',
+    'super_admin'     => '/BOMS-EVAgas/public/superadmin/dashboard.html',
+    'branch_operator' => '/BOMS-EVAgas/public/operator/dashboard.html',
 ];
 
 $redirect = $redirectMap[$user['role']] ?? '/BOMS-EVAgas/public/index.html';
@@ -66,6 +65,7 @@ $token = generateToken($user['id'], $user['role'], (int)$user['branch_id'], (int
 // Send back everything the frontend needs
 sendSuccess([
     'token'     => $token,
+    'user_id'   => (int)$user['id'],
     'role'      => $user['role'],
     'branch_id' => (int)$user['branch_id'],
     'full_name' => $user['full_name'],

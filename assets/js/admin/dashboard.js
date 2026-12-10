@@ -9,7 +9,7 @@
 
 // ── Page guard: redirect if not logged in or not admin ────
 // (This runs immediately when the page loads)
-Auth.guard(['admin']);
+Auth.guard(['super_admin']);
 
 // ── Which branch are we viewing? ──────────────────────────
 const currentUser = Auth.getUser();

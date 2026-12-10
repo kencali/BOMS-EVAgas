@@ -23,6 +23,7 @@ function renderSidebar() {
         { href: '/BOMS-EVAgas/public/admin/routes.html',     label: 'Route Planning', icon: 'map' },
         { href: '/BOMS-EVAgas/public/admin/pos.html', label: 'Point of Sale', icon: 'cart' },
         { href: '/BOMS-EVAgas/public/admin/employees.html',  label: 'Employees',  icon: 'users' },
+        { href: '/BOMS-EVAgas/public/admin/users.html',      label: 'Users & Access', icon: 'shield' },
         { href: '/BOMS-EVAgas/public/admin/payroll.html',    label: 'Payroll',    icon: 'wallet' },
         { href: '/BOMS-EVAgas/public/admin/expenses.html',   label: 'Expenses',   icon: 'wallet' },
         { href: '/BOMS-EVAgas/public/admin/reports.html',    label: 'Reports',    icon: 'chart' },
@@ -72,8 +73,8 @@ function renderSidebar() {
                 <div class="sidebar-user">
                     <div class="user-avatar">${(user.name || 'A')[0].toUpperCase()}</div>
                     <div class="user-info">
-                        <div class="user-name">${user.name || 'Admin'}</div>
-                        <div class="user-role">${user.role}</div>
+                        <div class="user-name">${user.name || 'Super Admin'}</div>
+                        <div class="user-role">Super Admin</div>
                     </div>
                 </div>
                 <button class="btn-logout" onclick="Auth.logout()">
@@ -89,9 +90,9 @@ function renderSidebar() {
 
 async function updateCustomerRequestIndicator(user, currentPath) {
     const deliveriesLink = document.querySelector('.nav-link[href$="/deliveries.html"]');
-    if (!deliveriesLink || user.role !== 'admin') return;
+    if (!deliveriesLink || user.role !== 'super_admin') return;
 
-    const storageKey = `boms.notification.admin.${user.user_id || user.id}.${user.branch_id}.customer-requests`;
+    const storageKey = `boms.notification.super-admin.${user.user_id || user.id}.${user.branch_id}.customer-requests`;
     try {
         const data = await Api.get(`deliveries/index.php?action=notification_customer_requests&branch_id=${user.branch_id}`);
         const latest = data.latest_created_at;

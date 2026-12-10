@@ -208,6 +208,22 @@
 }
 
 .boms-route-marker-start::after { background: #342c26; }
+.boms-route-marker-completed { opacity: .48; }
+.boms-route-marker-completed span,
+.boms-route-marker-completed::after { background: #7c8585; }
+
+.route-popup-action {
+    margin-top: .5rem;
+    min-height: 2rem;
+    padding: .35rem .65rem;
+    border: 1px solid rgba(0, 91, 91, .34);
+    border-radius: 7px;
+    background: var(--primary-light, #e7f3f2);
+    color: var(--flame, #005B5B);
+    font: 700 .75rem/1.2 'Sora', sans-serif;
+    cursor: pointer;
+}
+.route-popup-action:hover { background: rgba(0, 91, 91, .16); }
 
 @media (max-width: 780px) {
     .route-layout { grid-template-columns: 1fr; }

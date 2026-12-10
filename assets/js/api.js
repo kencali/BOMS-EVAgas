@@ -67,5 +67,5 @@ const Api = {
     get(endpoint)              { return this.request(endpoint, 'GET'); },
     post(endpoint, body)       { return this.request(endpoint, 'POST', body); },
     put(endpoint, body)        { return this.request(endpoint, 'PUT', body); },
-    delete(endpoint)           { return this.request(endpoint, 'DELETE'); },
+    delete(endpoint, body = null) { return this.request(endpoint, 'DELETE', body); },
 };

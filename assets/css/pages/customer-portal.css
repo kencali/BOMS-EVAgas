@@ -8,7 +8,8 @@
 .brand-mark{display:inline-flex;align-items:center;justify-content:center;width:1.6rem;height:1.6rem}
 .brand-mark .boms-icon{width:1.4rem;height:1.4rem}
 .customer-nav{display:flex;align-items:center;gap:1rem}
-.customer-nav>a{color:rgba(255,255,255,.91);font-size:.8rem;font-weight:700;text-decoration:none}
+.customer-nav>a,.customer-account-link{color:rgba(255,255,255,.91);font-size:.8rem;font-weight:700;text-decoration:none}
+.customer-account-link{padding:0;border:0;background:transparent;font-family:inherit;cursor:pointer}
 .customer-nav>a:not(.customer-header-link):hover{text-decoration:underline;text-underline-offset:4px}
 .customer-header-link{padding:.52rem .78rem;border:1px solid rgba(255,255,255,.55);border-radius:8px}
 .customer-landing{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(285px,.65fr);gap:2rem;padding:clamp(3rem,7vw,5.8rem) max(1rem,calc((100vw - 1120px)/2));color:#fff;background:linear-gradient(135deg,#007373,var(--town-teal) 58%,#003f3f);overflow:hidden}
@@ -52,6 +53,7 @@
 .service-card a{display:inline-flex;align-items:center;gap:.3rem;margin-top:.9rem;color:var(--town-teal);font-size:.8rem;font-weight:800;text-decoration:none}
 .service-card a:hover{text-decoration:underline;text-underline-offset:3px}
 .service-card a .boms-icon{width:.95rem;height:.95rem}
+.customer-products{padding-top:0}.product-showcase{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:1.35rem}.product-card{display:flex;flex-direction:column;min-height:190px;padding:1.25rem;border:1px solid rgba(34,54,54,.13);border-radius:14px;background:linear-gradient(150deg,#fff,#f2f9f8);box-shadow:0 6px 20px rgba(29,65,63,.07)}.product-card h3{margin:.8rem 0 .35rem;font-size:1rem}.product-card p{margin:0;color:#657171;font-size:.8rem;line-height:1.5}.product-card strong{margin-top:auto;padding-top:1rem;color:var(--town-teal);font-family:'Space Mono',monospace;font-size:1rem}.product-card a{margin-top:.9rem;color:var(--town-teal);font-size:.78rem;font-weight:800;text-decoration:none}.about-hero{grid-template-columns:1fr;min-height:330px}.about-hero .landing-copy{max-width:780px}
 .customer-content{padding-bottom:3.5rem}
 .portal-card{margin-bottom:1rem;padding:clamp(1rem,3vw,1.5rem)}
 .request-card{border-top:3px solid var(--town-teal)}
@@ -93,17 +95,27 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--town-teal);
 .customer-footer strong{color:#252b2b}
 .customer-footer span{margin-top:.15rem}
 .customer-footer p{margin:0;align-self:end}
+.footer-links{display:flex;gap:1rem;align-items:end}.footer-links a{color:var(--town-teal);font-weight:700;text-decoration:none}.footer-links a:hover{text-decoration:underline}
+.customer-dialog{width:min(100% - 2rem,480px);padding:0;border:0;border-radius:14px;box-shadow:0 20px 60px rgba(0,45,45,.28);color:#252b2b}.customer-dialog::backdrop{background:rgba(10,30,30,.56)}.customer-dialog>div,.customer-dialog>section,.customer-dialog>p{margin-inline:1.25rem}.dialog-heading{display:flex;justify-content:space-between;gap:1rem;padding:1.25rem 1.25rem .85rem;border-bottom:1px solid #e4ebea}.dialog-heading>div{margin:0}.dialog-heading h2{margin:0;font-size:1.28rem}.dialog-heading p:not(.eyebrow){margin:.35rem 0 0;color:#657171;font-size:.82rem;line-height:1.5}.dialog-close{border:0;background:transparent;color:#657171;font-size:1.65rem;line-height:1;cursor:pointer}.account-tabs{display:flex;gap:.35rem;margin:1rem 1.25rem}.account-tab{flex:1;min-height:2.35rem;border:1px solid #cde4e1;border-radius:8px;background:#fff;color:#3f4b4b;font:700 .8rem Sora,Arial,sans-serif;cursor:pointer}.account-tab.active{border-color:var(--town-teal);background:var(--town-teal-light);color:var(--town-teal)}.account-form{display:grid;gap:.8rem;margin:1rem 1.25rem}.account-form label{display:grid;gap:.38rem;color:#3f4b4b;font-size:.78rem;font-weight:700}.account-form small{color:#657171;font-size:.72rem;font-weight:500}.account-welcome{margin:1.1rem 0 .65rem;color:#183735;font-weight:700}.account-requests{display:grid;gap:.55rem;margin-bottom:1rem}.account-request{padding:.75rem;border:1px solid #dce9e7;border-radius:9px;background:#f8fbfb;font-size:.8rem;line-height:1.45}.account-request strong,.account-request small{display:block}.account-request small{color:#657171}.customer-dialog .form-message{min-height:1.25rem;margin-bottom:1rem}
 .boms-customer-pin{display:grid;place-items:center;background:transparent;border:0}
 .boms-customer-pin span{display:grid;place-items:center;width:34px;height:34px;border:3px solid #fff;border-radius:50%;background:var(--town-teal);color:#fff;box-shadow:0 2px 7px rgba(0,55,55,.35)}
 .boms-customer-pin .boms-icon{width:18px;height:18px}
+.branch-choice{max-width:34rem}
+.boms-store-pin{display:block;position:relative;width:40px;height:48px;background:transparent;border:0}
+.boms-store-pin span{display:grid;place-items:center;position:relative;z-index:1;width:36px;height:36px;box-sizing:border-box;border:3px solid #fff;border-radius:9px;background:#174c49;color:#fff;box-shadow:0 3px 8px rgba(0,48,46,.34)}
+.boms-store-pin::after{position:absolute;z-index:0;left:10px;top:27px;width:16px;height:16px;content:"";background:#174c49;border-right:3px solid #fff;border-bottom:3px solid #fff;transform:rotate(45deg);box-shadow:3px 3px 5px rgba(0,48,46,.18)}
+.boms-store-pin svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.legal-content{padding-top:3.5rem}.legal-content .portal-card{max-width:820px;margin-inline:auto}.legal-content h1{margin:.15rem 0 .45rem;font-size:clamp(1.8rem,4vw,2.4rem)}.legal-content h2{margin:1.7rem 0 .45rem;font-size:1.06rem}.legal-content p{color:#526160;line-height:1.7}
 @media(max-width:760px){.customer-landing{grid-template-columns:1fr;padding-block:3rem}
 .landing-panel{max-width:520px}
 .service-grid{grid-template-columns:1fr}
+.product-showcase{grid-template-columns:1fr}
 .service-card p{min-height:0}
 .lookup-form{grid-template-columns:1fr}
 .lookup-form .button-secondary{width:100%}
 .customer-footer{align-items:flex-start;flex-direction:column}
 .customer-footer p{align-self:auto}
+.footer-links{align-items:flex-start}
 }
 @media(max-width:600px){.customer-header{padding-inline:.75rem}
 .customer-nav{gap:.65rem}
@@ -127,3 +139,4 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--town-teal);
 .service-card-content{min-width:0}.service-card-content strong,.service-card-content small{display:block}.service-card-content strong{font-size:.92rem;color:#252b2b}.service-card-content small{margin-top:.24rem;color:#657171;font-size:.76rem;font-weight:500;line-height:1.45}.service-card-arrow{display:inline-flex;color:var(--town-teal)}.service-card-arrow .boms-icon{width:1rem;height:1rem}.field-label{display:block;color:#3f4b4b}.field-label b{color:var(--town-teal);font-weight:800}.field-label em{color:#697575;font-size:.72rem;font-style:normal;font-weight:500}.request-card label>small{margin-top:-.05rem}
 
 @media(max-width:760px){.services-section .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:.7rem}.services-section .service-nav-card{min-height:6.7rem;padding:.85rem;grid-template-columns:1fr auto;align-content:start;gap:.45rem}.services-section .service-nav-card .service-icon{width:2rem;height:2rem;grid-row:1}.services-section .service-nav-card .service-icon .boms-icon{width:1.05rem;height:1.05rem}.services-section .service-card-content{grid-column:1/-1}.services-section .service-card-arrow{grid-column:2;grid-row:1;justify-self:end}.services-section .service-nav-card:nth-child(3){grid-column:1/-1;grid-template-columns:auto minmax(0,1fr) auto;align-items:center}.services-section .service-nav-card:nth-child(3) .service-card-content{grid-column:auto}.services-section .service-nav-card:nth-child(3) .service-card-arrow{grid-column:auto;grid-row:auto}}
+@media(max-width:760px){.customer-page,.customer-main,.customer-section,.landing-panel{min-width:0;max-width:100%}.customer-header,.customer-main,.customer-section{padding-left:max(.9rem,env(safe-area-inset-left));padding-right:max(.9rem,env(safe-area-inset-right))}.customer-form,.customer-card,.request-card{max-width:100%;min-width:0}.customer-form input,.customer-form select,.customer-form textarea{width:100%;min-width:0}.leaflet-container{max-width:100%;z-index:0}}
