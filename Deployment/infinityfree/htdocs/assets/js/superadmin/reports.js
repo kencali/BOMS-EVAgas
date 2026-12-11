@@ -65,7 +65,7 @@ function setDefaultDates() {
     const now      = new Date();
     const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
     const lastDay  = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    const fmt      = d => d.toISOString().split('T')[0];
+    const fmt      = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     document.getElementById('dateFrom').value    = fmt(firstDay);
     document.getElementById('dateTo').value      = fmt(now);
     document.getElementById('periodStart').value = fmt(firstDay);
@@ -196,7 +196,7 @@ async function loadSalesReport() {
         // Top products table
         const tbody = document.getElementById('salesTopBody');
         tbody.innerHTML = !data.top_products.length
-            ? `<tr><td colspan="3" class="table-empty">No sales data.</td></tr>`
+            ? `<tr><td colspan="4" class="table-empty">No sales data.</td></tr>`
             : data.top_products.map((p,i) => `
                 <tr>
                     <td style="color:var(--mist);font-family:'Space Mono',monospace;">#${i+1}</td>
@@ -333,20 +333,26 @@ async function loadInventoryReport() {
 // ── Branch switcher ────────────────────────────────────────
 function switchBranch(branchId) {
     viewBranch = branchId;
-    document.querySelectorAll('.branch-btn').forEach(btn => {
-        btn.classList.toggle('active', parseInt(btn.dataset.branch) === branchId);
-    });
-    const badge = document.getElementById('viewingBadge');
-    badge.textContent = 'All branches · Full access';
-    badge.className = 'branch-view-badge own';
+    updateBranchUI();
     loadActiveTab();
+}
+
+function updateBranchUI() {
+    let branchName = `Branch ${viewBranch}`;
+    document.querySelectorAll('.branch-btn').forEach(btn => {
+        const selected = Number(btn.dataset.branch) === Number(viewBranch);
+        btn.classList.toggle('active', selected);
+        if (selected) branchName = btn.textContent.trim();
+    });
+
+    const badge = document.getElementById('viewingBadge');
+    badge.textContent = `Viewing ${branchName}`;
+    badge.className = 'branch-view-badge own';
 }
 
 // ── Set correct branch tab on load based on logged-in user ─
 function initBranchUI() {
-    const badge = document.getElementById('viewingBadge');
-    badge.textContent = 'All branches · Full access';
-    badge.className   = 'branch-view-badge own';
+    updateBranchUI();
 }
 
 // ── Init ───────────────────────────────────────────────────
