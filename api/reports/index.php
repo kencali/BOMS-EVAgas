@@ -221,9 +221,9 @@ if ($type === 'inventory') {
             SUM(CASE WHEN stock  > 5    THEN 1 ELSE 0 END)       AS ok_stock,
             COALESCE(SUM(stock), 0)                              AS total_units,
             COALESCE(SUM(stock * CASE
-                WHEN LOWER(category) = 'accessories' THEN price
+                WHEN LOWER(category) = 'accessories' THEN with_tank_price
                 WHEN exchange_price IS NOT NULL AND exchange_price > 0 THEN exchange_price
-                ELSE price END), 0)                              AS stock_value
+                ELSE with_tank_price END), 0)                    AS stock_value
         FROM products
         WHERE branch_id = ? AND status = 'Active'
     ");
@@ -233,13 +233,13 @@ if ($type === 'inventory') {
     // Full product list with stock level
     $prodStmt = $db->prepare("
         SELECT
-            product_name, category, stock, price, exchange_price,
-            CASE WHEN LOWER(category) = 'accessories' THEN price
+            product_name, category, stock, with_tank_price, exchange_price,
+            CASE WHEN LOWER(category) = 'accessories' THEN with_tank_price
                  WHEN exchange_price IS NOT NULL AND exchange_price > 0 THEN exchange_price
-                 ELSE price END AS default_price,
-            (stock * CASE WHEN LOWER(category) = 'accessories' THEN price
+                 ELSE with_tank_price END AS default_price,
+            (stock * CASE WHEN LOWER(category) = 'accessories' THEN with_tank_price
                  WHEN exchange_price IS NOT NULL AND exchange_price > 0 THEN exchange_price
-                 ELSE price END) AS stock_value
+                 ELSE with_tank_price END) AS stock_value
         FROM products
         WHERE branch_id = ? AND status = 'Active'
         ORDER BY stock ASC, product_name ASC

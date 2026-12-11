@@ -93,7 +93,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'products') {
     // `orderable` prevents the browser from submitting an unavailable product.
     $branchId = customerSelectedBranchId($defaultBranchId);
     customerBranch($db, $branchId);
-    $products = $db->prepare("SELECT id, product_name, category, price, exchange_price, stock, (stock > 0) AS orderable FROM products WHERE branch_id = ? AND status = 'Active' ORDER BY product_name ASC");
+    $products = $db->prepare("SELECT id, product_name, category, with_tank_price, exchange_price, stock, (stock > 0) AS orderable FROM products WHERE branch_id = ? AND status = 'Active' ORDER BY product_name ASC");
     $products->execute([$branchId]);
     sendSuccess(['products' => $products->fetchAll()]);
 }
@@ -191,7 +191,7 @@ try {
         sendSuccess(['reference' => $existing['customer_reference'], 'duplicate' => true]);
     }
 
-    $product = $db->prepare("SELECT id, product_name, price, exchange_price FROM products WHERE id = ? AND branch_id = ? AND status = 'Active' AND stock >= ? FOR UPDATE");
+    $product = $db->prepare("SELECT id, product_name, category, with_tank_price, exchange_price FROM products WHERE id = ? AND branch_id = ? AND status = 'Active' AND stock >= ? FOR UPDATE");
     $product->execute([$productId, $branchId, $quantity]);
     $product = $product->fetch();
     if (!$product) throw new RuntimeException('The selected product is unavailable in the requested quantity.');
@@ -201,10 +201,10 @@ try {
         if (!in_array($priceOption, ['exchange', 'with_tank'], true)) {
             throw new RuntimeException('Select whether you need an exchange or a cylinder with tank.');
         }
-        $selectedUnitPrice = $priceOption === 'exchange' ? (float)$product['exchange_price'] : (float)$product['price'];
+        $selectedUnitPrice = $priceOption === 'exchange' ? (float)$product['exchange_price'] : (float)$product['with_tank_price'];
     } else {
         if ($priceOption !== 'standard') throw new RuntimeException('Select the listed price option for this product.');
-        $selectedUnitPrice = (float)$product['price'];
+        $selectedUnitPrice = (float)$product['with_tank_price'];
     }
 
     $reference = customerReference($db);

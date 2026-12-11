@@ -1,24 +1,95 @@
 Auth.guard(['super_admin']);
-const pEsc = v => String(v ?? '').replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[c]));
-const pPeso = v => '₱' + Number(v || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 });
+
+const pEsc = value => String(value ?? '').replace(/[&<>'"]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[char]));
+const pPeso = value => '₱' + Number(value || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 });
 let products = [], branches = [];
+
+const bName = id => (branches.find(branch => Number(branch.id) === Number(id)) || {}).branch_name || `Branch ${id}`;
+const isAccessory = product => String(product.category || '').trim().toLowerCase() === 'accessories';
 function pMessage(text, error = false) { const node = document.getElementById('productMessage'); node.textContent = text; node.style.color = error ? 'var(--red)' : 'var(--green)'; }
-const bName = id => (branches.find(b => Number(b.id) === Number(id)) || {}).branch_name || `Branch ${id}`;
+
+function syncPricingFields(form) {
+  const accessory = String(form.elements.category.value || '').toLowerCase() === 'accessories';
+  const exchange = form.elements.exchange_price;
+  exchange.disabled = accessory;
+  exchange.required = !accessory;
+  if (accessory) exchange.value = '';
+  const helper = exchange.closest('label')?.querySelector('small');
+  if (helper) helper.textContent = accessory ? 'Accessories use the standard price only' : 'Default price for cylinder exchange';
+}
+
+function formPayload(form) {
+  const data = Object.fromEntries(new FormData(form));
+  data.branch_id = Number(data.branch_id);
+  data.stock = Number(data.stock);
+  data.with_tank_price = Number(data.with_tank_price);
+  data.exchange_price = isAccessory(data) ? '' : Number(data.exchange_price);
+  return data;
+}
+
 async function loadProducts() {
   const branch = document.getElementById('productFilter').value;
   try {
     const groups = branch === 'all'
-      ? await Promise.all(branches.filter(b => b.status === 'Active').map(async b => ({ branch: b, products: (await Api.get(`products/index.php?branch_id=${b.id}&status=all`)).products || [] })))
-      : [{ branch: branches.find(b => Number(b.id) === Number(branch)), products: (await Api.get(`products/index.php?branch_id=${branch}&status=all`)).products || [] }];
+      ? await Promise.all(branches.filter(item => item.status === 'Active').map(async item => ({ branch: item, products: (await Api.get(`products/index.php?branch_id=${item.id}&status=all`)).products || [] })))
+      : [{ branch: branches.find(item => Number(item.id) === Number(branch)), products: (await Api.get(`products/index.php?branch_id=${branch}&status=all`)).products || [] }];
     products = groups.flatMap(group => group.products.map(product => ({ ...product, branch_name: group.branch?.branch_name || bName(product.branch_id) })));
-    document.getElementById('productsBody').innerHTML = products.map(p => `<tr><td>${pEsc(p.branch_name)}</td><td>${pEsc(p.product_name)}</td><td>${pEsc(p.category)}</td><td>${pPeso(p.price)}</td><td>${Number(p.stock)}</td><td>${pEsc(p.status)}</td><td class="table-actions"><button class="btn-secondary" data-edit="${p.id}">Edit</button>${p.status === 'Active' ? `<button class="btn-danger" data-deactivate="${p.id}">Deactivate</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="empty-state">No products found.</td></tr>';
+    document.getElementById('productsBody').innerHTML = products.map(product => {
+      const accessory = isAccessory(product);
+      return `<tr><td>${pEsc(product.branch_name)}</td><td><strong>${pEsc(product.product_name)}</strong></td><td>${pEsc(product.category)}</td><td>${accessory ? '—' : pPeso(product.exchange_price)}</td><td>${pPeso(product.with_tank_price)}</td><td>${Number(product.stock)}</td><td>${pEsc(product.status)}</td><td class="table-actions"><button class="btn-secondary" data-edit="${product.id}">Edit</button>${product.status === 'Active' ? `<button class="btn-danger" data-deactivate="${product.id}">Deactivate</button>` : ''}</td></tr>`;
+    }).join('') || '<tr><td colspan="8" class="empty-state">No products found.</td></tr>';
     pMessage('');
   } catch (error) { pMessage(error.message, true); }
 }
+
+function openProductEditor(id) {
+  const product = products.find(row => Number(row.id) === Number(id));
+  if (!product) return;
+  const form = document.getElementById('productEditForm');
+  ['id', 'branch_id', 'product_name', 'category', 'with_tank_price', 'exchange_price', 'stock', 'status'].forEach(name => { form.elements[name].value = product[name] ?? ''; });
+  syncPricingFields(form);
+  const modal = document.getElementById('productEditModal');
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+}
+function closeProductEditor() { const modal = document.getElementById('productEditModal'); modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true'); }
+
 document.addEventListener('DOMContentLoaded', async () => {
   renderSidebar();
-  try { const data = await Api.get('superadmin/index.php?action=branches'); branches = data.branches || []; const options = branches.filter(b => b.status === 'Active').map(b => `<option value="${b.id}">${pEsc(b.branch_name)}</option>`).join(''); document.getElementById('productBranch').innerHTML = options; document.getElementById('productFilter').insertAdjacentHTML('beforeend', options); await loadProducts(); } catch (error) { pMessage(error.message, true); }
-  document.getElementById('productForm').addEventListener('submit', async event => { event.preventDefault(); const form = Object.fromEntries(new FormData(event.currentTarget)); form.branch_id = Number(form.branch_id); form.price = Number(form.price); form.stock = Number(form.stock); try { await Api.post('products/index.php', form); event.currentTarget.reset(); pMessage('Product added.'); loadProducts(); } catch (error) { pMessage(error.message, true); } });
-  document.getElementById('reloadProducts').addEventListener('click', loadProducts); document.getElementById('productFilter').addEventListener('change', loadProducts);
-  document.addEventListener('click', async event => { const edit = event.target.closest('[data-edit]'), deactivate = event.target.closest('[data-deactivate]'); try { if (edit) { const product = products.find(row => Number(row.id) === Number(edit.dataset.edit)); const price = prompt('Current price:', product.price); if (price === null) return; const stock = prompt('Current stock:', product.stock); if (stock === null) return; await Api.put(`products/index.php?id=${product.id}`, { branch_id: Number(product.branch_id), product_name: product.product_name, category: product.category, price: Number(price), stock: Number(stock), status: product.status }); pMessage('Product updated.'); loadProducts(); } if (deactivate) { const product = products.find(row => Number(row.id) === Number(deactivate.dataset.deactivate)); if (!confirm(`Deactivate ${product.product_name}? Existing sales are preserved.`)) return; await Api.delete(`products/index.php?id=${product.id}`, { branch_id: Number(product.branch_id) }); pMessage('Product deactivated.'); loadProducts(); } } catch (error) { pMessage(error.message, true); } });
+  try {
+    const data = await Api.get('superadmin/index.php?action=branches');
+    branches = data.branches || [];
+    const options = branches.filter(branch => branch.status === 'Active').map(branch => `<option value="${branch.id}">${pEsc(branch.branch_name)}</option>`).join('');
+    document.getElementById('productBranch').innerHTML = options;
+    document.getElementById('productFilter').insertAdjacentHTML('beforeend', options);
+    await loadProducts();
+  } catch (error) { pMessage(error.message, true); }
+
+  const addForm = document.getElementById('productForm');
+  addForm.addEventListener('change', event => { if (event.target.matches('.category-select')) syncPricingFields(addForm); });
+  syncPricingFields(addForm);
+  addForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    try { await Api.post('products/index.php', formPayload(addForm)); addForm.reset(); syncPricingFields(addForm); pMessage('Product added.'); loadProducts(); }
+    catch (error) { pMessage(error.message, true); }
+  });
+
+  const editForm = document.getElementById('productEditForm');
+  editForm.addEventListener('change', event => { if (event.target.matches('.category-select')) syncPricingFields(editForm); });
+  editForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    try { const payload = formPayload(editForm); await Api.put(`products/index.php?id=${payload.id}`, payload); closeProductEditor(); pMessage('Product updated.'); loadProducts(); }
+    catch (error) { pMessage(error.message, true); }
+  });
+  document.getElementById('reloadProducts').addEventListener('click', loadProducts);
+  document.getElementById('productFilter').addEventListener('change', loadProducts);
+  document.addEventListener('click', async event => {
+    const edit = event.target.closest('[data-edit]'), deactivate = event.target.closest('[data-deactivate]');
+    if (edit) return openProductEditor(edit.dataset.edit);
+    if (!deactivate) return;
+    const product = products.find(row => Number(row.id) === Number(deactivate.dataset.deactivate));
+    if (!product || !confirm(`Deactivate ${product.product_name}? Existing sales remain unchanged.`)) return;
+    try { await Api.delete(`products/index.php?id=${product.id}`, { branch_id: Number(product.branch_id) }); pMessage('Product deactivated.'); loadProducts(); }
+    catch (error) { pMessage(error.message, true); }
+  });
 });

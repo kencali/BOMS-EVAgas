@@ -48,7 +48,7 @@ if ($method === 'GET') {
     // Single product by ID
     if (isset($_GET['id'])) {
         $stmt = $db->prepare("
-            SELECT id, product_name, category, price, exchange_price, stock, status, branch_id
+            SELECT id, product_name, category, with_tank_price, with_tank_price AS price, exchange_price, stock, status, branch_id
             FROM products
             WHERE id = ? AND branch_id = ?
         ");
@@ -85,7 +85,7 @@ if ($method === 'GET') {
     $whereSQL = implode(' AND ', $where);
 
     $stmt = $db->prepare("
-        SELECT id, product_name, category, price, exchange_price, stock, status, branch_id
+        SELECT id, product_name, category, with_tank_price, with_tank_price AS price, exchange_price, stock, status, branch_id
         FROM products
         WHERE $whereSQL
         ORDER BY product_name ASC
@@ -107,19 +107,22 @@ if ($method === 'POST') {
 
     $name     = trim($body['product_name'] ?? '');
     $category = trim($body['category']     ?? 'General');
-    $price    = (float)($body['price']     ?? 0);
+    $withTankPrice = (float)($body['with_tank_price'] ?? $body['price'] ?? 0);
     $exchangePrice = isset($body['exchange_price']) && $body['exchange_price'] !== ''
         ? (float)$body['exchange_price'] : null;
     $stock    = (int)  ($body['stock']     ?? 0);
-    $isAccessory = strcasecmp($category, 'Accessories') === 0;
+    $isCylinder = strcasecmp($category, 'LPG Cylinder') === 0;
 
     // Validate
     if (empty($name))    sendError('Product name is required.');
-    if ($price <= 0)     sendError('Price must be greater than zero.');
-    if (!$isAccessory && ($exchangePrice === null || $exchangePrice <= 0)) {
+    if ($withTankPrice <= 0) sendError('With-tank or standard price must be greater than zero.');
+    // Keep older one-price product forms functional while requiring the new
+    // two-price model only for LPG cylinders.
+    if ($isCylinder && $exchangePrice === null) $exchangePrice = $withTankPrice;
+    if ($isCylinder && $exchangePrice <= 0) {
         sendError('Cylinder products require a valid exchange price.');
     }
-    if ($isAccessory) $exchangePrice = null;
+    if (!$isCylinder) $exchangePrice = null;
     if ($stock  < 0)     sendError('Stock cannot be negative.');
 
     // Check for duplicate name in same branch
@@ -128,18 +131,18 @@ if ($method === 'POST') {
     if ($check->fetch()) sendError("A product named \"$name\" already exists in this branch.");
 
     $stmt = $db->prepare("
-        INSERT INTO products (product_name, category, price, exchange_price, stock, status, branch_id)
+        INSERT INTO products (product_name, category, with_tank_price, exchange_price, stock, status, branch_id)
         VALUES (?, ?, ?, ?, ?, 'Active', ?)
     ");
-    $stmt->execute([$name, $category, $price, $exchangePrice, $stock, $writeBranchId]);
+    $stmt->execute([$name, $category, $withTankPrice, $exchangePrice, $stock, $writeBranchId]);
     $newId = (int)$db->lastInsertId();
-    recordOperationsActivity($db, (int)$user['user_id'], $writeBranchId, 'Products', 'created', 'product', $newId, ['product_name' => $name, 'with_tank_price' => $price, 'exchange_price' => $exchangePrice, 'opening_stock' => $stock]);
+    recordOperationsActivity($db, (int)$user['user_id'], $writeBranchId, 'Products', 'created', 'product', $newId, ['product_name' => $name, 'with_tank_price' => $withTankPrice, 'exchange_price' => $exchangePrice, 'opening_stock' => $stock]);
 
     sendSuccess([
         'id'           => $newId,
         'product_name' => $name,
         'category'     => $category,
-        'price'        => $price,
+        'with_tank_price' => $withTankPrice,
         'exchange_price' => $exchangePrice,
         'stock'        => $stock,
         'status'       => 'Active',
@@ -156,14 +159,14 @@ if ($method === 'PUT') {
     if (!$id) sendError('Product ID is required.');
 
     // Confirm it belongs to this admin's branch
-    $check = $db->prepare("SELECT id, price, exchange_price, status FROM products WHERE id = ? AND branch_id = ?");
+    $check = $db->prepare("SELECT id, with_tank_price, exchange_price, status FROM products WHERE id = ? AND branch_id = ?");
     $check->execute([$id, $writeBranchId]);
     $before = $check->fetch();
     if (!$before) sendError('Product not found or not in your branch.', 404);
 
     $name     = trim($body['product_name'] ?? '');
     $category = trim($body['category']     ?? 'General');
-    $price    = (float)($body['price']     ?? 0);
+    $withTankPrice = (float)($body['with_tank_price'] ?? $body['price'] ?? 0);
     $exchangePrice = isset($body['exchange_price']) && $body['exchange_price'] !== ''
         ? (float)$body['exchange_price'] : null;
     $stock    = (int)  ($body['stock']     ?? 0);
@@ -171,21 +174,22 @@ if ($method === 'PUT') {
                     ? $body['status'] : 'Active';
 
     if (empty($name)) sendError('Product name is required.');
-    if ($price <= 0)  sendError('Price must be greater than zero.');
-    $isAccessory = strcasecmp($category, 'Accessories') === 0;
-    if (!$isAccessory && ($exchangePrice === null || $exchangePrice <= 0)) {
+    if ($withTankPrice <= 0) sendError('With-tank or standard price must be greater than zero.');
+    $isCylinder = strcasecmp($category, 'LPG Cylinder') === 0;
+    if ($isCylinder && $exchangePrice === null) $exchangePrice = $withTankPrice;
+    if ($isCylinder && $exchangePrice <= 0) {
         sendError('Cylinder products require a valid exchange price.');
     }
-    if ($isAccessory) $exchangePrice = null;
+    if (!$isCylinder) $exchangePrice = null;
     if ($stock  < 0)  sendError('Stock cannot be negative.');
 
     $stmt = $db->prepare("
         UPDATE products
-        SET product_name = ?, category = ?, price = ?, exchange_price = ?, stock = ?, status = ?
+        SET product_name = ?, category = ?, with_tank_price = ?, exchange_price = ?, stock = ?, status = ?
         WHERE id = ? AND branch_id = ?
     ");
-    $stmt->execute([$name, $category, $price, $exchangePrice, $stock, $status, $id, $writeBranchId]);
-    recordOperationsActivity($db, (int)$user['user_id'], $writeBranchId, 'Products', 'updated', 'product', $id, ['with_tank_price_before' => (float)$before['price'], 'with_tank_price_after' => $price, 'exchange_price_before' => $before['exchange_price'] === null ? null : (float)$before['exchange_price'], 'exchange_price_after' => $exchangePrice, 'status_before' => $before['status'], 'status_after' => $status]);
+    $stmt->execute([$name, $category, $withTankPrice, $exchangePrice, $stock, $status, $id, $writeBranchId]);
+    recordOperationsActivity($db, (int)$user['user_id'], $writeBranchId, 'Products', 'updated', 'product', $id, ['with_tank_price_before' => (float)$before['with_tank_price'], 'with_tank_price_after' => $withTankPrice, 'exchange_price_before' => $before['exchange_price'] === null ? null : (float)$before['exchange_price'], 'exchange_price_after' => $exchangePrice, 'status_before' => $before['status'], 'status_after' => $status]);
 
     sendSuccess(['updated' => true, 'id' => $id]);
 }

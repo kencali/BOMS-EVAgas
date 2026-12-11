@@ -59,11 +59,12 @@ if ($method === 'GET') {
             p.branch_id,
             p.product_name,
             p.category,
-            p.price,
+            p.with_tank_price,
+            p.with_tank_price AS price,
             p.exchange_price,
-            CASE WHEN LOWER(p.category) = 'accessories' THEN p.price
+            CASE WHEN LOWER(p.category) = 'accessories' THEN p.with_tank_price
                  WHEN p.exchange_price IS NOT NULL AND p.exchange_price > 0 THEN p.exchange_price
-                 ELSE p.price END AS default_price,
+                 ELSE p.with_tank_price END AS default_price,
             p.stock,
             p.status
         FROM products p

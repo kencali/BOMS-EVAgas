@@ -149,7 +149,7 @@ if ($method === 'POST') {
     try {
         $totalAmount = 0;
         $lineItems = [];
-        $productStmt = $db->prepare("SELECT id, product_name, category, price, exchange_price, stock
+        $productStmt = $db->prepare("SELECT id, product_name, category, with_tank_price, exchange_price, stock
             FROM products WHERE id = ? AND branch_id = ? AND status = 'Active' FOR UPDATE");
 
         // Lock every product row and recheck the aggregate requested quantity before a sale exists.
@@ -167,7 +167,7 @@ if ($method === 'POST') {
                 throw new RuntimeException("Not enough stock for \"{$product['product_name']}\". Available: {$product['stock']}.");
             }
             $unitPrice = (!$isAccessory && $request['use_exchange'] && $product['exchange_price'])
-                ? (float)$product['exchange_price'] : (float)$product['price'];
+                ? (float)$product['exchange_price'] : (float)$product['with_tank_price'];
             $subtotal = $unitPrice * $request['quantity'];
             $totalAmount += $subtotal;
             $lineItems[] = [

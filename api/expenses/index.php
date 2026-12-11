@@ -19,10 +19,11 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../helpers/response.php';
 require_once __DIR__ . '/../helpers/auth_check.php';
+require_once __DIR__ . '/../helpers/operations_audit.php';
 
 setJsonHeaders();
 
-$user   = requireAuth(BOMS_ROLE_SUPER_ADMIN);
+$user   = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 $method = $_SERVER['REQUEST_METHOD'];
 $db     = getDB();
 
@@ -115,7 +116,9 @@ if ($method === 'POST') {
         $user['user_id'],
     ]);
 
-    sendSuccess(['id' => (int)$db->lastInsertId()], 201);
+    $expenseId = (int)$db->lastInsertId();
+    recordOperationsActivity($db, (int)$user['user_id'], (int)$user['branch_id'], 'Expenses', 'created', 'expense', $expenseId, ['category' => $category, 'amount' => $amount, 'expense_date' => $expenseDate]);
+    sendSuccess(['id' => $expenseId], 201);
 }
 
 // ── PUT: Edit expense ──────────────────────────────────────
@@ -152,6 +155,7 @@ if ($method === 'PUT') {
         $expenseDate, $expenseId, $user['branch_id'],
     ]);
 
+    recordOperationsActivity($db, (int)$user['user_id'], (int)$user['branch_id'], 'Expenses', 'updated', 'expense', $expenseId, ['category' => $category, 'amount' => $amount, 'expense_date' => $expenseDate]);
     sendSuccess(['updated' => true, 'id' => $expenseId]);
 }
 
@@ -166,7 +170,7 @@ if ($method === 'DELETE') {
 
     $stmt = $db->prepare("DELETE FROM expenses WHERE id = ?");
     $stmt->execute([$expenseId]);
-
+    recordOperationsActivity($db, (int)$user['user_id'], (int)$user['branch_id'], 'Expenses', 'deleted', 'expense', $expenseId);
     sendSuccess(['deleted' => true, 'id' => $expenseId]);
 }
 

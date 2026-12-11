@@ -3,7 +3,9 @@ Theme.init();
 
 let products = [];
 let cart     = {};
-let saleType = 'with-tank';
+// Exchange is the normal LPG transaction. With-tank is for customers who
+// require a new cylinder rather than returning a compatible empty one.
+let saleType = 'exchange';
 
 const peso = v => '₱' + Number(v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -18,7 +20,7 @@ function setSaleType(type, btn) {
     btn.classList.add('active');
     document.getElementById('saleTypeHint').textContent = type === 'exchange'
         ? 'Exchange pricing applies only when a compatible empty LPG cylinder is returned.'
-        : 'With tank pricing is selected. Choose Exchange only when the customer returns a compatible empty cylinder.';
+        : 'With tank pricing is selected. Use it only when the customer needs a new LPG cylinder.';
     renderProductGrid(products);
 }
 
@@ -57,7 +59,7 @@ function renderProductGrid(list) {
         const outOfStock  = p.stock <= 0 || (saleType === 'exchange' && !exchangeEligible);
         const stockClass  = p.stock <= 0 ? 'out' : p.stock <= 5 ? 'low' : '';
         const stockLabel  = p.stock <= 0 ? 'Out of stock' : saleType === 'exchange' && !exchangeEligible ? 'No exchange price' : `${p.stock} in stock`;
-        const displayPrice = saleType === 'exchange' && !isAccessory ? p.exchange_price : p.price;
+        const displayPrice = saleType === 'exchange' && !isAccessory ? p.exchange_price : p.with_tank_price;
         const priceLabel = isAccessory ? 'Accessories' : saleType === 'exchange' ? 'Exchange' : 'With tank';
 
         return `<button type="button" class="product-tile ${outOfStock ? 'out-of-stock' : ''}"
@@ -83,7 +85,7 @@ function addToCart(productId) {
         showToast('This product has no configured exchange price.', 'error');
         return;
     }
-    const unitPrice   = useExchange ? parseFloat(product.exchange_price) : parseFloat(product.price);
+    const unitPrice   = useExchange ? parseFloat(product.exchange_price) : parseFloat(product.with_tank_price);
 
     if (!cart[productId]) {
         cart[productId] = { product, quantity: 1, unitPrice, useExchange: !!useExchange };

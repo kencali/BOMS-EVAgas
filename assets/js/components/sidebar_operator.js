@@ -10,7 +10,9 @@ function renderSidebar() {
         { href: '/BOMS-EVAgas/public/operator/inventory.html', label: 'Inventory', icon: 'boxes' },
         { href: '/BOMS-EVAgas/public/operator/deliveries.html', label: 'Customer Orders', icon: 'truck' },
         { href: '/BOMS-EVAgas/public/operator/routes.html', label: 'Route Planning', icon: 'map' },
-        { href: '/BOMS-EVAgas/public/operator/my-route.html', label: 'My Route', icon: 'map' },
+        { href: '/BOMS-EVAgas/public/operator/my-route.html', label: 'Start Delivery', icon: 'map' },
+        { href: '/BOMS-EVAgas/public/operator/payroll.html', label: 'Payroll', icon: 'wallet' },
+        { href: '/BOMS-EVAgas/public/operator/expenses.html', label: 'Expenses', icon: 'wallet' },
     ];
     const currentPath = window.location.pathname;
     const links = navLinks.map((link, index) => {

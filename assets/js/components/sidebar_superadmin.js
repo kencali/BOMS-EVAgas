@@ -9,7 +9,7 @@ function renderSidebar() {
         ['/BOMS-EVAgas/public/superadmin/inventory.html', 'Consolidated Inventory', 'boxes'],
         ['/BOMS-EVAgas/public/superadmin/transfers.html', 'Stock Transfers', 'truck'],
         ['/BOMS-EVAgas/public/superadmin/deliveries.html', 'Orders & Deliveries', 'truck'],
-        ['/BOMS-EVAgas/public/superadmin/payroll.html', 'Payroll', 'wallet'],
+        ['/BOMS-EVAgas/public/superadmin/payroll.html', 'Payroll & Expenses', 'wallet'],
         ['/BOMS-EVAgas/public/superadmin/reports.html', 'Reports', 'chart'],
         ['/BOMS-EVAgas/public/superadmin/users.html', 'Users & Access', 'shield'],
         ['/BOMS-EVAgas/public/superadmin/activity.html', 'Activity Log', 'receipt']

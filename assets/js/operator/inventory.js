@@ -123,7 +123,7 @@ function renderTable(products) {
                 <td><span class="level-badge ${stockClass}">${levelLabel}</span></td>
                 <td class="mono" style="color:var(--mist);font-size:.82rem;">
                     ${String(p.category || '').toLowerCase() === 'accessories' ? 'Accessories' : 'Exchange'}<br>
-                    ₱${Number(p.default_price ?? p.price).toLocaleString('en-PH',{minimumFractionDigits:2})}
+                    ₱${Number(p.default_price ?? p.with_tank_price).toLocaleString('en-PH',{minimumFractionDigits:2})}
                 </td>
                 <td class="col-actions">${adjustBtn}</td>
             </tr>`;

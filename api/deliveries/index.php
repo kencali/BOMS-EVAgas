@@ -63,7 +63,7 @@ function completeDelivery(PDO $db, int $deliveryId, array $user): array {
         }
 
         $productStmt = $db->prepare("
-            SELECT id, product_name, category, price, exchange_price, stock
+            SELECT id, product_name, category, with_tank_price, exchange_price, stock
             FROM products
             WHERE id = ? AND branch_id = ? AND status = 'Active'
             FOR UPDATE
@@ -97,7 +97,7 @@ function completeDelivery(PDO $db, int $deliveryId, array $user): array {
         // accessories retain their standard price. Sale items stay immutable.
         $isAccessory = strcasecmp(trim((string)($product['category'] ?? '')), 'Accessories') === 0;
         $defaultUnitPrice = !$isAccessory && $product['exchange_price'] !== null && (float)$product['exchange_price'] > 0
-            ? (float)$product['exchange_price'] : (float)$product['price'];
+            ? (float)$product['exchange_price'] : (float)$product['with_tank_price'];
         $unitPrice = $delivery['requested_unit_price'] !== null
             ? (float)$delivery['requested_unit_price']
             : $defaultUnitPrice;
@@ -366,7 +366,7 @@ if ($method === 'POST') {
 
     // Confirm product exists and belongs to branch
     $pStmt = $db->prepare("
-        SELECT id, product_name, category, price, exchange_price, stock
+        SELECT id, product_name, category, with_tank_price, exchange_price, stock
         FROM products
         WHERE id = ? AND branch_id = ? AND status = 'Active'
     ");
@@ -382,13 +382,13 @@ if ($method === 'POST') {
     $hasExchangePrice = $product['exchange_price'] !== null && (float)$product['exchange_price'] > 0;
     if ($isAccessory) {
         $priceOption = 'standard';
-        $selectedUnitPrice = (float)$product['price'];
+        $selectedUnitPrice = (float)$product['with_tank_price'];
     } else {
         if ($priceOption === '') $priceOption = 'exchange';
         if (!in_array($priceOption, ['exchange', 'with_tank'], true) || !$hasExchangePrice) {
             sendError('Select a configured exchange or with-tank price for this cylinder.');
         }
-        $selectedUnitPrice = $priceOption === 'exchange' ? (float)$product['exchange_price'] : (float)$product['price'];
+        $selectedUnitPrice = $priceOption === 'exchange' ? (float)$product['exchange_price'] : (float)$product['with_tank_price'];
     }
 
     $stmt = $db->prepare("
@@ -480,7 +480,7 @@ if ($method === 'PUT' && $action !== 'status') {
     if ($productId <= 0)         sendError('Please select a product.');
     if ($quantity  <= 0)         sendError('Quantity must be at least 1.');
 
-    $productStmt = $db->prepare("SELECT id, category, price, exchange_price FROM products WHERE id = ? AND branch_id = ? AND status = 'Active'");
+    $productStmt = $db->prepare("SELECT id, category, with_tank_price, exchange_price FROM products WHERE id = ? AND branch_id = ? AND status = 'Active'");
     $productStmt->execute([$productId, $user['branch_id']]);
     $product = $productStmt->fetch();
     if (!$product) sendError('Product not found or inactive.');
@@ -488,11 +488,11 @@ if ($method === 'PUT' && $action !== 'status') {
     $hasExchangePrice = $product['exchange_price'] !== null && (float)$product['exchange_price'] > 0;
     if ($isAccessory) {
         $priceOption = 'standard';
-        $selectedUnitPrice = (float)$product['price'];
+        $selectedUnitPrice = (float)$product['with_tank_price'];
     } else {
         if ($priceOption === '') $priceOption = 'exchange';
         if (!in_array($priceOption, ['exchange', 'with_tank'], true) || !$hasExchangePrice) sendError('Select a configured exchange or with-tank price for this cylinder.');
-        $selectedUnitPrice = $priceOption === 'exchange' ? (float)$product['exchange_price'] : (float)$product['price'];
+        $selectedUnitPrice = $priceOption === 'exchange' ? (float)$product['exchange_price'] : (float)$product['with_tank_price'];
     }
 
     $assignee = $db->prepare("SELECT id FROM users WHERE id = ? AND role = 'branch_operator' AND branch_id = ? AND status = 'Active'");

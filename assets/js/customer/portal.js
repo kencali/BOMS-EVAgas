@@ -18,9 +18,9 @@
     }
     function pricingMarkup(product) {
         if (product.exchange_price !== null && Number(product.exchange_price) > 0) {
-            return `<dl class="product-prices"><div><dt>Exchange</dt><dd>${money(product.exchange_price)}</dd></div><div><dt>With tank</dt><dd>${money(product.price)}</dd></div></dl>`;
+        return `<dl class="product-prices"><div><dt>Exchange</dt><dd>${money(product.exchange_price)}</dd></div><div><dt>With tank</dt><dd>${money(product.with_tank_price)}</dd></div></dl>`;
         }
-        return `<dl class="product-prices"><div><dt>Price</dt><dd>${money(product.price)}</dd></div></dl>`;
+        return `<dl class="product-prices"><div><dt>Price</dt><dd>${money(product.with_tank_price)}</dd></div></dl>`;
     }
     function updatePriceOptions() {
         const product = catalogProducts.find(item => Number(item.id) === Number($('productId').value));
@@ -34,12 +34,13 @@
         }
         if (product.exchange_price !== null && Number(product.exchange_price) > 0) {
             select.disabled = false;
-            select.innerHTML = `<option value="">Choose a price option</option><option value="exchange">Exchange · ${money(product.exchange_price)}</option><option value="with_tank">With tank · ${money(product.price)}</option>`;
-            help.textContent = 'Choose Exchange when returning a compatible empty cylinder; otherwise choose With tank.';
+            select.innerHTML = `<option value="exchange">Exchange · ${money(product.exchange_price)}</option><option value="with_tank">With tank · ${money(product.with_tank_price)}</option>`;
+            select.value = 'exchange';
+            help.textContent = 'Exchange is selected by default. Choose With tank only when you need a new LPG cylinder.';
         } else {
             select.disabled = false;
-            select.innerHTML = `<option value="standard">Listed price · ${money(product.price)}</option>`;
-            help.textContent = 'This product has one listed price.';
+            select.innerHTML = `<option value="standard">Accessories · ${money(product.with_tank_price)}</option>`;
+            help.textContent = 'Accessories use their standard price.';
         }
     }
 

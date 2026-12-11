@@ -31,15 +31,15 @@
         <div class="panel-header">
           <span class="panel-title">Products</span>
           <div class="sale-type-group" aria-label="Cylinder price option">
-            <button class="sale-type-btn" onclick="setSaleType('exchange', this)">Exchange</button>
-            <button class="sale-type-btn active" onclick="setSaleType('with-tank', this)">With tank</button>
+            <button class="sale-type-btn active" onclick="setSaleType('exchange', this)">Exchange</button>
+            <button class="sale-type-btn" onclick="setSaleType('with-tank', this)">With tank</button>
           </div>
           <div class="search-wrap">
             <span class="search-icon" data-icon="search" aria-hidden="true"></span>
             <input type="text" class="search-input" id="posSearch" placeholder="Search..." oninput="filterProducts()"/>
           </div>
         </div>
-        <p id="saleTypeHint" class="sale-type-hint">With tank pricing is selected. Choose Exchange only when the customer returns a compatible empty cylinder.</p>
+        <p id="saleTypeHint" class="sale-type-hint">Exchange pricing is selected. Use With tank only when the customer needs a new LPG cylinder.</p>
         <div class="product-grid" id="productGrid">
           <div style="color:var(--text-sub);font-size:.85rem;">Loading products...</div>
         </div>

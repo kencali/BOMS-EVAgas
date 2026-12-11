@@ -20,6 +20,7 @@ function requireOperationsSchema(PDO $db): void {
 }
 function filterRange(): array {
     $preset = $_GET['period'] ?? 'month';
+    if ($preset !== 'custom' && isset($_GET['date_from'], $_GET['date_to'])) $preset = 'custom';
     $today = new DateTimeImmutable('today');
     if ($preset === 'today') { $from = $today; $to = $today; }
     elseif ($preset === 'week') { $from = $today->modify('monday this week'); $to = $today->modify('sunday this week'); }
@@ -84,25 +85,37 @@ if ($method === 'GET' && $action === 'branches') {
 }
 
 if ($method === 'POST' && $action === 'branch') {
-    requireOperationsSchema($db); $body = superAdminBody(); $id = (int)($body['id'] ?? 0); $name = trim((string)($body['branch_name'] ?? '')); $address = trim((string)($body['address'] ?? '')); $phone = trim((string)($body['phone'] ?? ''));
-    if ($id < 1 || $id > 255 || $name === '' || strlen($name) > 120 || strlen($address) > 255 || strlen($phone) > 30) sendError('Provide a valid branch ID, name, and optional contact details.');
-    $stmt = $db->prepare("INSERT INTO branches (id, branch_name, address, phone, status) VALUES (?, ?, ?, ?, 'Active')"); try { $stmt->execute([$id, $name, $address ?: null, $phone ?: null]); } catch (PDOException $e) { sendError('That branch ID already exists.', 409); }
+    requireOperationsSchema($db); $body = superAdminBody(); $id = (int)($body['id'] ?? 0); $name = trim((string)($body['branch_name'] ?? '')); $address = trim((string)($body['address'] ?? '')); $phone = trim((string)($body['phone'] ?? '')); $locationName = trim((string)($body['location_name'] ?? '')); $latitude = filter_var($body['latitude'] ?? null, FILTER_VALIDATE_FLOAT); $longitude = filter_var($body['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+    if ($id < 1 || $id > 255 || $name === '' || strlen($name) > 120 || strlen($address) > 255 || strlen($phone) > 30 || $locationName === '' || $latitude === false || $longitude === false || $latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180) sendError('Provide a valid branch ID, contact details, location name, and map coordinates.');
+    $db->beginTransaction(); try { $stmt = $db->prepare("INSERT INTO branches (id, branch_name, address, phone, status) VALUES (?, ?, ?, ?, 'Active')"); $stmt->execute([$id, $name, $address ?: null, $phone ?: null]); $location = $db->prepare('INSERT INTO branch_locations (branch_id, location_name, latitude, longitude) VALUES (?, ?, ?, ?)'); $location->execute([$id, $locationName, $latitude, $longitude]); $db->commit(); } catch (PDOException $e) { if ($db->inTransaction()) $db->rollBack(); sendError('That branch ID or location already exists.', 409); }
     recordOperationsActivity($db, (int)$user['user_id'], $id, 'Branches', 'created', 'branch', $id, ['branch_name' => $name]); sendSuccess(['created' => true, 'id' => $id], 201);
 }
 
 if ($method === 'PUT' && $action === 'branch') {
-    requireOperationsSchema($db); $id = (int)($_GET['id'] ?? 0); $body = superAdminBody(); $name = trim((string)($body['branch_name'] ?? '')); $address = trim((string)($body['address'] ?? '')); $phone = trim((string)($body['phone'] ?? '')); $status = $body['status'] ?? 'Active';
-    if (!$id || $name === '' || !in_array($status, ['Active','Inactive'], true)) sendError('Provide valid branch details.');
-    $stmt = $db->prepare('UPDATE branches SET branch_name=?, address=?, phone=?, status=? WHERE id=?'); $stmt->execute([$name, $address ?: null, $phone ?: null, $status, $id]); if (!$stmt->rowCount()) sendError('Branch not found or unchanged.', 404);
+    requireOperationsSchema($db); $id = (int)($_GET['id'] ?? 0); $body = superAdminBody(); $name = trim((string)($body['branch_name'] ?? '')); $address = trim((string)($body['address'] ?? '')); $phone = trim((string)($body['phone'] ?? '')); $status = $body['status'] ?? 'Active'; $locationName = trim((string)($body['location_name'] ?? '')); $latitude = filter_var($body['latitude'] ?? null, FILTER_VALIDATE_FLOAT); $longitude = filter_var($body['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
+    if (!$id || $name === '' || !in_array($status, ['Active','Inactive'], true) || $locationName === '' || $latitude === false || $longitude === false || $latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180) sendError('Provide valid branch, status, and map location details.');
+    $db->beginTransaction(); try { $stmt = $db->prepare('UPDATE branches SET branch_name=?, address=?, phone=?, status=? WHERE id=?'); $stmt->execute([$name, $address ?: null, $phone ?: null, $status, $id]); $location = $db->prepare('INSERT INTO branch_locations (branch_id, location_name, latitude, longitude) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE location_name=VALUES(location_name), latitude=VALUES(latitude), longitude=VALUES(longitude)'); $location->execute([$id, $locationName, $latitude, $longitude]); $db->commit(); } catch (Throwable $error) { if ($db->inTransaction()) $db->rollBack(); throw $error; }
     recordOperationsActivity($db, (int)$user['user_id'], $id, 'Branches', 'updated', 'branch', $id, ['status' => $status]); sendSuccess(['updated' => true]);
 }
 
 if ($method === 'GET' && $action === 'inventory') {
     requireOperationsSchema($db); $branchId = selectedBranch(); $params = []; $where = inSql($branchId, 'p.branch_id', $params);
-    $stmt = $db->prepare("SELECT p.id, p.branch_id, b.branch_name, p.product_name, p.category, p.price, p.exchange_price, CASE WHEN LOWER(p.category) = 'accessories' THEN p.price WHEN p.exchange_price IS NOT NULL AND p.exchange_price > 0 THEN p.exchange_price ELSE p.price END AS default_price, p.stock, p.status FROM products p JOIN branches b ON b.id=p.branch_id WHERE 1=1{$where} ORDER BY b.id,p.product_name"); $stmt->execute($params); $products = $stmt->fetchAll();
+    $stmt = $db->prepare("SELECT p.id, p.branch_id, b.branch_name, p.product_name, p.category, p.with_tank_price, p.exchange_price, CASE WHEN LOWER(p.category) = 'accessories' THEN p.with_tank_price WHEN p.exchange_price IS NOT NULL AND p.exchange_price > 0 THEN p.exchange_price ELSE p.with_tank_price END AS default_price, p.stock, p.status FROM products p JOIN branches b ON b.id=p.branch_id WHERE 1=1{$where} ORDER BY b.id,p.product_name"); $stmt->execute($params); $products = $stmt->fetchAll();
     $params = []; $where = inSql($branchId, 'm.branch_id', $params);
     $stmt = $db->prepare("SELECT m.*, p.product_name, b.branch_name, u.full_name AS actor_name FROM inventory_movements m JOIN products p ON p.id=m.product_id JOIN branches b ON b.id=m.branch_id LEFT JOIN users u ON u.id=m.created_by WHERE 1=1{$where} ORDER BY m.created_at DESC LIMIT 100"); $stmt->execute($params);
     sendSuccess(['products' => $products, 'movements' => $stmt->fetchAll()]);
+}
+
+if ($method === 'GET' && $action === 'payroll_expenses') {
+    $branchId = selectedBranch(); [$from, $to] = filterRange();
+    $params = []; $userWhere = inSql($branchId, 'u.branch_id', $params);
+    $operators = $db->prepare("SELECT u.id, u.full_name, u.username, u.branch_id, b.branch_name, u.status, COALESCE(e.daily_rate, 450.00) AS daily_rate FROM users u JOIN branches b ON b.id=u.branch_id LEFT JOIN employees e ON e.branch_id=u.branch_id AND e.full_name=u.full_name WHERE u.role='branch_operator'{$userWhere} ORDER BY b.id,u.full_name"); $operators->execute($params);
+    $params = [$from, $to]; $payrollWhere = inSql($branchId, 'p.branch_id', $params);
+    $payroll = $db->prepare("SELECT p.id,p.branch_id,b.branch_name,e.full_name AS operator_name,e.position,p.period_start,p.period_end,p.days_worked,p.daily_rate,p.gross_pay,p.deductions,p.net_pay,p.status,p.created_at FROM payroll p JOIN employees e ON e.id=p.employee_id JOIN branches b ON b.id=p.branch_id WHERE p.period_end >= ? AND p.period_start <= ?{$payrollWhere} ORDER BY p.created_at DESC,p.id DESC LIMIT 200"); $payroll->execute($params);
+    $params = [$from, $to]; $expenseWhere = inSql($branchId, 'e.branch_id', $params);
+    $expenses = $db->prepare("SELECT e.id,e.branch_id,b.branch_name,e.category,e.description,e.amount,e.expense_date,e.created_at,u.full_name AS recorded_by FROM expenses e JOIN branches b ON b.id=e.branch_id LEFT JOIN users u ON u.id=e.created_by WHERE e.expense_date >= ? AND e.expense_date <= ?{$expenseWhere} ORDER BY e.expense_date DESC,e.id DESC LIMIT 200"); $expenses->execute($params);
+    $payrollRows = $payroll->fetchAll(); $expenseRows = $expenses->fetchAll();
+    sendSuccess(['operators' => $operators->fetchAll(), 'payroll' => $payrollRows, 'expenses' => $expenseRows, 'totals' => ['payroll_net' => (float)array_sum(array_column($payrollRows, 'net_pay')), 'deductions' => (float)array_sum(array_column($payrollRows, 'deductions')), 'expenses' => (float)array_sum(array_column($expenseRows, 'amount'))], 'filters' => ['branch_id' => $branchId, 'date_from' => $from, 'date_to' => $to]]);
 }
 
 if ($method === 'GET' && $action === 'activity') {

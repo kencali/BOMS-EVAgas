@@ -305,8 +305,8 @@ function populateDropdowns() {
         productList.map(p => {
             const isAccessory = String(p.category || '').trim().toLowerCase() === 'accessories';
             const priceSummary = isAccessory
-                ? `Accessories · ${peso(p.price)}`
-                : `Exchange ${peso(p.exchange_price)} · With tank ${peso(p.price)}`;
+                ? `Accessories · ${peso(p.with_tank_price)}`
+                : `Exchange ${peso(p.exchange_price)} · With tank ${peso(p.with_tank_price)}`;
             return `<option value="${p.id}">${escHtml(p.product_name)} — ${priceSummary} (${p.stock} in stock)</option>`;
         }
         ).join('');
@@ -335,14 +335,14 @@ function syncOrderPricing(selectedOption = '') {
     }
     const isAccessory = String(product.category || '').trim().toLowerCase() === 'accessories';
     if (isAccessory) {
-        optionSelect.innerHTML = `<option value="standard">Accessories · ${peso(product.price)}</option>`;
+        optionSelect.innerHTML = `<option value="standard">Accessories · ${peso(product.with_tank_price)}</option>`;
         optionSelect.value = 'standard';
         optionSelect.disabled = true;
         note.textContent = 'Accessories use their standard price and do not require an LPG-cylinder price option.';
         return;
     }
     optionSelect.disabled = false;
-    optionSelect.innerHTML = `<option value="exchange">Exchange · ${peso(product.exchange_price)}</option><option value="with_tank">With tank · ${peso(product.price)}</option>`;
+    optionSelect.innerHTML = `<option value="exchange">Exchange · ${peso(product.exchange_price)}</option><option value="with_tank">With tank · ${peso(product.with_tank_price)}</option>`;
     optionSelect.value = selectedOption === 'with_tank' ? 'with_tank' : 'exchange';
     note.textContent = 'Exchange is selected by default. Choose With tank only when the customer needs a new LPG cylinder.';
 }
