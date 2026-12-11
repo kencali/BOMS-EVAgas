@@ -2,7 +2,7 @@
 // ============================================================
 // FILE: api/dashboard/index.php
 // METHOD: GET
-// ACCESS: admin only
+// ACCESS: Super Admin or Branch Operator with authorized branch access
 // PURPOSE: Returns all dashboard stats as JSON.
 //          This replaces all the PHP queries that were
 //          sitting inside the old dashboard.php HTML file.
@@ -18,17 +18,16 @@ require_once __DIR__ . '/../helpers/auth_check.php';
 
 setJsonHeaders();
 
-// Only admin can see the dashboard stats
+// Only authenticated staff can see dashboard stats.
 $user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 
 $db = getDB();
 
 // Which branch to query?
-// Default = their own branch. They can pass ?branch_id=2 to see the other.
+// Default = their own branch. Requested branches are checked below.
 $requestedBranch = isset($_GET['branch_id']) ? (int)$_GET['branch_id'] : $user['branch_id'];
 
-// Enforce branch access rule:
-// Own branch = full data. Other branch = allowed (read-only, handled by frontend).
+// Enforce branch access on the server for every requested branch.
 requireBranchAccess($user, $requestedBranch, 'read');
 
 // ── STAT 1: Total Sales ───────────────────────────────────
@@ -46,10 +45,10 @@ $stmt = $db->prepare("SELECT COUNT(*) AS total FROM products WHERE branch_id = ?
 $stmt->execute([$requestedBranch]);
 $total_products = (int)$stmt->fetch()['total'];
 
-// ── STAT 3: Active Employees ──────────────────────────────
-$stmt = $db->prepare("SELECT COUNT(*) AS total FROM employees WHERE branch_id = ? AND status = 'Active'");
+// ── STAT 3: Active Branch Operators ───────────────────────
+$stmt = $db->prepare("SELECT COUNT(*) AS total FROM users WHERE branch_id = ? AND role = 'branch_operator' AND status = 'Active'");
 $stmt->execute([$requestedBranch]);
-$total_employees = (int)$stmt->fetch()['total'];
+$total_operators = (int)$stmt->fetch()['total'];
 
 // ── STAT 4: Pending Deliveries ────────────────────────────
 $stmt = $db->prepare("SELECT COUNT(*) AS total FROM deliveries WHERE branch_id = ? AND delivery_status = 'Pending'");
@@ -102,7 +101,7 @@ sendSuccess([
         'total_sales'     => $total_sales,
         'today_sales'     => $today_sales,
         'total_products'  => $total_products,
-        'total_employees' => $total_employees,
+        'total_operators' => $total_operators,
         'total_pending'   => $total_pending,
         'total_expenses'  => $total_expenses,
         'net_income'      => $net_income,

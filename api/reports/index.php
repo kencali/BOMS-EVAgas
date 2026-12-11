@@ -11,7 +11,7 @@
 //   GET ?type=summary   &branch_id=N&date_from=Y-m-d&date_to=Y-m-d
 //     → summary returns all KPIs in one call (used by the report overview)
 //
-// ACCESS: admin only
+// ACCESS: Super Admin only
 // ============================================================
 
 require_once __DIR__ . '/../config/database.php';
@@ -281,13 +281,13 @@ if ($type === 'summary') {
     // Net income = revenue - expenses
     $netIncome = $revenue - $expenses;
 
-    // Active employees
-    $empStmt = $db->prepare("
-        SELECT COUNT(*) AS count FROM employees
-        WHERE branch_id = ? AND status = 'Active'
+    // Active Branch Operators
+    $operatorStmt = $db->prepare("
+        SELECT COUNT(*) AS count FROM users
+        WHERE branch_id = ? AND role = 'branch_operator' AND status = 'Active'
     ");
-    $empStmt->execute([$branchId]);
-    $activeEmployees = (int)$empStmt->fetch()['count'];
+    $operatorStmt->execute([$branchId]);
+    $activeOperators = (int)$operatorStmt->fetch()['count'];
 
     // Pending deliveries
     $delStmt = $db->prepare("
@@ -328,7 +328,7 @@ if ($type === 'summary') {
         'revenue'            => $revenue,
         'expenses'           => $expenses,
         'net_income'         => $netIncome,
-        'active_employees'   => $activeEmployees,
+        'active_operators'   => $activeOperators,
         'pending_deliveries' => $pendingDeliveries,
         'low_stock'          => $lowStock,
         'chart_labels'       => array_column($chartData, 'month_label'),

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Customer Orders · BOMS Branch Operator</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/images/boms-favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet"/>
+  <link href="/assets/css/pages/admin-deliveries.css" rel="stylesheet" />
+  <link href="/assets/css/light-theme.css" rel="stylesheet" />
+  <link href="/assets/css/pages/operator-deliveries.css" rel="stylesheet" />
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+
+  <main class="main-content">
+
+    <!-- Page header -->
+    <div class="header-row">
+      <div>
+        <h1 class="page-title">Customer Orders</h1>
+        <p class="page-subtitle">Review customer orders, confirm locations, and manage each delivery through completion.</p>
+      </div>
+    </div>
+
+    <p class="helper-note"><span data-icon="truck" aria-hidden="true"></span><span>Customer requests need approval and location confirmation before routing. Only <strong>Mark Delivered</strong> creates the linked delivery sale and deducts stock.</span></p>
+
+    <!-- Status count badges -->
+    <!-- IDs: countPending, countOnTheWay, countDelivered, countCancelled -->
+    <div class="status-counts">
+      <div class="count-badge pending">
+        <span><span data-icon="clock" aria-hidden="true"></span> Pending</span>
+        <span class="count-num" id="countPending">0</span>
+      </div>
+      <div class="count-badge otw">
+        <span><span data-icon="truck" aria-hidden="true"></span> On the way</span>
+        <span class="count-num" id="countOnTheWay">0</span>
+      </div>
+      <div class="count-badge delivered">
+        <span><span data-icon="check" aria-hidden="true"></span> Delivered</span>
+        <span class="count-num" id="countDelivered">0</span>
+      </div>
+      <div class="count-badge cancelled">
+        <span><span data-icon="x" aria-hidden="true"></span> Cancelled</span>
+        <span class="count-num" id="countCancelled">0</span>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <select id="statusFilter" class="filter-select" onchange="loadDeliveries()">
+        <option value="all">All statuses</option>
+        <option value="Pending">Pending</option>
+        <option value="On the way">On the way</option>
+        <option value="Delivered">Delivered</option>
+        <option value="Cancelled">Cancelled</option>
+      </select>
+      <span class="count-label" id="deliveryCount"></span>
+      <button class="btn-add" id="addDeliveryBtn" onclick="openAddModal()">
+        <span data-icon="plus" aria-hidden="true"></span> New Customer Order
+      </button>
+    </div>
+
+    <!-- Table -->
+    <div class="card">
+      <table class="delivery-table">
+        <thead>
+          <tr>
+            <th class="col-id">ID</th>
+            <th>Customer</th>
+            <th>Product</th>
+            <th>Assigned To</th>
+            <th>Status</th>
+            <th class="col-date">Date</th>
+            <th class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="deliveryTableBody">
+          <tr><td colspan="7" class="table-empty">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </main>
+</div>
+
+<div class="modal-backdrop" id="locationModal"><div class="modal-box location-box"><div class="modal-header"><h3 class="modal-title">Confirm Delivery Location</h3><button class="modal-close" onclick="closeLocationModal()">×</button></div><p id="locationAddress" class="location-address"></p><div class="location-search"><input id="locationSearch" class="field-input" placeholder="Search address in your branch service area"><button class="btn-submit" type="button" onclick="searchLocation()">Search</button></div><div id="locationResults" class="location-results"></div><div id="locationMap"></div><p id="locationCoordinates" class="location-coordinates">Click the map or drag the marker to choose a location.</p><p id="locationError" class="field-error"></p><div class="modal-actions"><button class="btn-cancel-modal" onclick="closeLocationModal()">Cancel</button><button class="btn-submit" id="confirmLocationBtn" onclick="confirmLocation()">Confirm Location</button></div></div></div>
+
+<!-- ── Add / Edit Delivery Modal ──────────────────────────── -->
+<!-- IDs used by deliveries.js: deliveryModal, modalTitle, submitBtn,
+     fieldCustomerName, fieldCustomerPhone, fieldCustomerAddress,
+     fieldProductId, fieldQuantity, fieldAssignedTo, fieldNotes,
+     errCustomerName, errCustomerAddress, errProductId, errQuantity -->
+<div class="modal-backdrop" id="deliveryModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 class="modal-title" id="modalTitle">New Customer Order</h3>
+      <button class="modal-close" onclick="closeModal()" aria-label="Close delivery form" data-icon="x"></button>
+    </div>
+
+    <form onsubmit="return false;">
+      <!-- Customer Name + Phone -->
+      <div class="form-row">
+        <div class="form-field">
+          <label for="fieldCustomerName">Customer Name *</label>
+          <input type="text" id="fieldCustomerName" class="field-input"
+                 placeholder="Full name" />
+          <div class="field-error" id="errCustomerName"></div>
+        </div>
+        <div class="form-field">
+          <label for="fieldCustomerPhone">Phone Number</label>
+          <input type="tel" id="fieldCustomerPhone" class="field-input"
+                 placeholder="09xx-xxx-xxxx" />
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="fieldPriceOption">Price option</label>
+        <select id="fieldPriceOption" class="field-input"></select>
+        <p id="priceOptionNote" class="operator-assignment-note">Cylinder orders default to exchange pricing. Select With tank only when a new cylinder is required.</p>
+      </div>
+
+      <!-- Address (full width) -->
+      <div class="form-field">
+        <label for="fieldCustomerAddress">Delivery Address *</label>
+        <input type="text" id="fieldCustomerAddress" class="field-input"
+               placeholder="Street, Barangay, Municipality" />
+        <div class="field-error" id="errCustomerAddress"></div>
+      </div>
+
+      <!-- Product + Quantity -->
+      <div class="form-row">
+        <div class="form-field">
+          <label for="fieldProductId">Product *</label>
+          <select id="fieldProductId" class="field-input">
+            <option value="">-- Select Product --</option>
+          </select>
+          <div class="field-error" id="errProductId"></div>
+        </div>
+        <div class="form-field">
+          <label for="fieldQuantity">Quantity *</label>
+          <input type="number" id="fieldQuantity" class="field-input"
+                 placeholder="1" min="1" value="1" />
+          <div class="field-error" id="errQuantity"></div>
+        </div>
+      </div>
+
+      <!-- Current operator is selected by default; an active same-branch operator can be selected when handing off an order. -->
+      <div class="form-field operator-assignment">
+        <label for="fieldAssignedTo">Assigned operator</label>
+        <select id="fieldAssignedTo" class="field-input"></select>
+        <p id="operatorAssignment" class="operator-assignment-note">Your operator account is selected by default.</p>
+      </div>
+
+      <!-- Notes -->
+      <div class="form-field">
+        <label for="fieldNotes">Notes (optional)</label>
+        <input type="text" id="fieldNotes" class="field-input"
+               placeholder="Special instructions, landmarks, etc." />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel-modal" onclick="closeModal()">Cancel</button>
+        <button type="button" class="btn-submit" id="submitBtn" onclick="handleSubmit()">
+          Create Order
+        </button>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+<!-- ── Cancel Confirmation Modal ──────────────────────────── -->
+<!-- IDs used by deliveries.js: cancelModal, cancelDeliveryName, confirmCancelBtn -->
+<div class="modal-backdrop" id="cancelModal">
+  <div class="modal-box small">
+    <div class="confirm-icon" data-icon="alert" aria-hidden="true"></div>
+    <p class="confirm-msg">
+      Cancel customer order for<br />
+      <strong id="cancelDeliveryName"></strong>?<br />
+      <small style="color:var(--mist);">This cannot be undone.</small>
+    </p>
+    <div style="display:flex;gap:.75rem;justify-content:center;">
+      <button class="btn-cancel-modal" onclick="closeCancelModal()">Go Back</button>
+      <button class="btn-confirm-cancel" id="confirmCancelBtn" onclick="executeCancel()">
+        Yes, Cancel Order
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Script load order -->
+<script src="/assets/js/api.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/assets/js/auth.js"></script>
+<script src="/assets/js/components/icons.js"></script>
+<script src="/assets/js/components/mobile-navigation.js"></script>
+<script src="/assets/js/components/sidebar_operator.js"></script>
+<script src="/assets/js/operator/deliveries.js"></script>
+</body>
+</html>

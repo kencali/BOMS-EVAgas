@@ -9,7 +9,7 @@
 //   PUT    ?id=5                                       → edit expense
 //   DELETE ?id=5                                       → delete expense
 //
-// ACCESS: admin only
+// ACCESS: Super Admin and Branch Operator, constrained by branch access
 //
 // DB COLUMNS (match expenses_update.sql exactly):
 //   id, branch_id, category, description,

@@ -75,9 +75,9 @@ function renderStats(stats) {
             color: 'blue'
         },
         {
-            id:    'stat-employees',
-            label: 'Active Employees',
-            value: stats.total_employees,
+            id:    'stat-operators',
+            label: 'Active Branch Operators',
+            value: stats.total_operators,
             color: 'amber'
         },
         {
@@ -194,6 +194,5 @@ function showToast(message, type = 'info') {
 // ── Init ───────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
     renderSidebar();
-    document.querySelector('.branch-switcher')?.remove();
     loadDashboard(viewingBranch);
 });

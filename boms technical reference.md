@@ -4,7 +4,7 @@
 
 **Project root:** `C:\xampp\htdocs\BOMS-EVAgas`
 **Architecture:** PHP JSON APIs + static HTML/CSS/vanilla JavaScript frontend
-**Last updated:** 2026-11-12
+**Last updated:** 2026-12-11
 
 This document describes the code currently present in the repository. It intentionally does not list passwords, JWT values, database credentials, or production host settings.
 
@@ -16,16 +16,16 @@ BOMS-EVAgas/
 │   ├── auth/                 login and logout endpoints
 │   ├── config/               environment loader and PDO connection
 │   ├── customer/             public customer delivery-request API
-│   ├── dashboard/            Admin dashboard statistics
+│   ├── dashboard/            Branch-scoped dashboard statistics
 │   ├── deliveries/           delivery lifecycle and completion transaction
-│   ├── employees/            employee records
+│   ├── employees/            payroll-profile CRUD (Super Admin only)
 │   ├── expenses/             expense records
 │   ├── helpers/              auth, JWT, response, rate limit, location helpers
 │   ├── inventory/            stock view and adjustments
 │   ├── payroll/              payroll records
 │   ├── products/             product records
-│   ├── reports/              Admin report data
-│   ├── routes/               route planning, location confirmation, Rider routes
+│   ├── reports/              Super Admin report data
+│   ├── routes/               route planning, location confirmation, Operator routes
 │   └── sales/                POS sales and stock transaction
 ├── assets/
 │   ├── css/                  shared, component, responsive, and page CSS
@@ -37,10 +37,9 @@ BOMS-EVAgas/
 ├── docs/                     operating, feature, and deployment documentation
 └── public/
     ├── index.html            login page
-    ├── admin/                Admin interfaces
     ├── customer/             public delivery-request portal
-    ├── deliverer/            Rider dashboard, deliveries, and My Route
-    └── employee/             Staff interfaces
+    ├── operator/             Branch Operator operations and deliveries
+    └── superadmin/           centralized business-owner interface
 ```
 
 The frontend uses `assets/js/api.js` for API requests. It derives the API base from the page path, supporting local XAMPP paths such as `/BOMS-EVAgas/public/...` and a production site served directly from `public/` when hosting is configured appropriately.
@@ -59,12 +58,11 @@ The frontend uses `assets/js/api.js` for API requests. It derives the API base f
 
 | Role | Scope |
 |---|---|
-| `admin` | Full own-branch write access; explicitly allowed cross-branch read access where endpoint policy permits it. |
-| `employee` | Own-branch operational access only. |
-| `deliverer` | Own assigned deliveries and own saved route only. |
-| public customer | Only customer-request submission and reference/phone status lookup. |
+| `super_admin` | Centralized access to both active branches, subject to endpoint policy. |
+| `branch_operator` | Assigned-branch access; temporary branch assignments grant scoped access for their active period. |
+| `customer` | Separate customer-account token, limited to customer account and matching delivery-request features. |
 
-`requireBranchAccess()` blocks cross-branch writes and permits cross-branch reads only for Admin users. Endpoint-specific checks further restrict Rider assignments and deliverer lookup behavior.
+`requireBranchAccess()` enforces branch scope server-side. Super Admin can access either branch; Branch Operators can access their primary branch and any active temporary assignment. Customer accounts use a separate authentication flow.
 
 ## 3. Configuration and security
 
@@ -122,23 +120,23 @@ Errors return:
 
 | Endpoint | Main operations |
 |---|---|
-| `api/products/index.php` | Product list and Admin product management. |
-| `api/inventory/index.php` | Branch stock view and permitted stock adjustments. |
+| `api/products/index.php` | Product list for staff POS and Super Admin product management. |
+| `api/inventory/index.php` | Branch stock view and authorized stock adjustments. |
 | `api/sales/index.php` | Read sales, read a sale with items, create POS sale. |
-| `api/deliveries/index.php` | List/create/edit/cancel deliveries, Rider status updates, completion, customer-request review, branch-safe deliverer lookup. |
-| `api/routes/index.php` | Admin eligible stops, location search/confirmation, route plan creation; Rider `?mine=1` route retrieval. |
+| `api/deliveries/index.php` | List/create/edit/cancel deliveries, Operator updates, completion, customer-request review, branch-scoped operator lookup. |
+| `api/routes/index.php` | Eligible stops, location search/confirmation, route planning; Operator `?mine=1` route retrieval. |
 | `api/customer/index.php` | Customer request submission, products, and request status lookup. |
-| `api/employees/index.php` | Admin employee records. |
-| `api/payroll/index.php` | Admin payroll generation and release workflow. |
-| `api/expenses/index.php` | Admin expense records. |
-| `api/reports/index.php` | Admin summary, sales, expenses, payroll, and inventory data. |
-| `api/dashboard/index.php` | Admin branch dashboard data. |
+| `api/employees/index.php` | Super Admin payroll-profile CRUD; employee rows remain required by payroll history. |
+| `api/payroll/index.php` | Super Admin payroll review and release workflow. |
+| `api/expenses/index.php` | Branch-scoped expense operations. |
+| `api/reports/index.php` | Super Admin summary, sales, expenses, payroll, and inventory data. |
+| `api/dashboard/index.php` | Branch-scoped dashboard data for Super Admin and Branch Operator. |
 
 ## 5. Delivery-to-sale workflow
 
 ### Creation
 
-- Admin or permitted Employee creates a `Pending` delivery.
+- Super Admin or Branch Operator creates a `Pending` delivery.
 - Current stock is checked.
 - No sale, sale item, or stock deduction is created at this stage.
 
@@ -151,7 +149,7 @@ Errors return:
 
 `completeDelivery()` in `api/deliveries/index.php` is the authoritative completion path:
 
-1. Locks the delivery and validates branch, Rider assignment where relevant, state, and duplicate completion protection.
+1. Locks the delivery and validates branch, Operator assignment where relevant, state, and duplicate completion protection.
 2. Locks the product, rechecks stock, and generates a unique `sales.reference_no`.
 3. Creates one `sales` row with `sale_type = 'delivery'` and the original `delivery_id`.
 4. Creates the matching `sale_items` row.
@@ -172,25 +170,25 @@ submitted_longitude
 customer_request_token
 ```
 
-Customer requests begin in `Pending Review`. Admin approval is required before normal delivery progression and before `confirm_location` can save final coordinates. `confirm_location` requires:
+Customer requests begin in `Pending Review`. Super Admin approval is required before normal delivery progression and before `confirm_location` can save final coordinates. `confirm_location` requires:
 
-- Admin authorization and own-branch access
+- Super Admin authorization and access to the request branch
 - `Pending` or `On the way` delivery state
 - `Approved` customer request state when customer-request columns exist
 - valid Malilipot, Albay coordinates
 
 The final point is saved to `deliveries.latitude` and `deliveries.longitude` with `location_confirmed = 1`. The original customer point remains in `submitted_latitude`/`submitted_longitude` for review context.
 
-## 7. Route planning and Rider maps
+## 7. Route planning and Operator maps
 
-Admin Route Planning is single-rider VRP-style stop ordering, not live navigation or GPS tracking.
+Branch Operator Route Planning is single-operator route ordering, not live navigation or GPS tracking.
 
 - `branch_locations` supplies the route start.
-- Eligible stops are assigned to the selected Rider, approved where needed, active, and location-confirmed.
+- Eligible stops are assigned to the selected Branch Operator, approved where needed, active, and location-confirmed.
 - OSRM provides road distance, duration, and geometry.
 - A `delivery_routes` record and ordered `delivery_route_stops` records persist the recommendation.
-- `api/routes/index.php?mine=1` returns only the authenticated Rider’s latest planned route.
-- `assets/js/components/rider-route-map.js` is shared by Rider Dashboard and My Route so both show consistent geometry, branch marker, stop sequence, and statuses.
+- `api/routes/index.php?mine=1` returns only the authenticated Branch Operator’s latest planned route.
+- `assets/js/components/rider-route-map.js` remains shared by the Operator dashboard and My Route; its filename is historical.
 
 External OSRM, Nominatim, Leaflet CDN, and OpenStreetMap tiles are dependencies. Routing and location validation have explicit error responses when the providers are unavailable.
 
@@ -201,9 +199,10 @@ External OSRM, Nominatim, Leaflet CDN, and OpenStreetMap tiles are dependencies.
 | `api.js` | Shared authenticated JSON request wrapper. |
 | `auth.js` | Login state, guards, logout, role redirects. |
 | `components/icons.js` | Local Lucide-style SVG icon registry. |
-| `components/sidebar*.js` | Role-specific sidebar construction and responsive drawer integration. |
+| `components/sidebar_operator.js` | Branch Operator navigation and responsive drawer integration. |
+| `components/sidebar_superadmin.js` | Super Admin navigation and responsive drawer integration. |
 | `components/mobile-navigation.js` | Mobile header/drawer behavior. |
-| `components/rider-route-map.js` | Shared Rider map renderer. |
+| `components/rider-route-map.js` | Shared route map renderer (historical filename). |
 | `light-theme.css` | Light-only theme variables, shared component styling, print rules. |
 | `responsive.css` | Cross-role responsive layout rules. |
 
@@ -213,8 +212,7 @@ The Reports API supplies filtered management data for sales, expenses, payroll, 
 
 Implemented print output:
 
-- Admin POS receipt
-- Employee POS receipt
+- Branch Operator POS receipt
 
 These use browser print / Save as PDF and existing authoritative sale values. No generic PDF library is installed. Multi-page report PDFs remain planned work because they need pagination, filter preservation, strict permissions, and print-layout validation.
 
@@ -233,7 +231,7 @@ From the project root:
 ```powershell
 C:\xampp\php\php.exe -l api\deliveries\index.php
 C:\xampp\php\php.exe -l api\routes\index.php
-node --check assets\js\deliverer\dashboard.js
+node --check assets\js\operator\dashboard.js
 node --check assets\js\components\rider-route-map.js
 git diff --check
 ```
@@ -242,8 +240,8 @@ Syntax checks do not replace real browser, role, route, print, or production-hos
 
 ## 12. Deployment status
 
-**Current verdict: NO-GO for public deployment.**
+**Deployment package:** `Deployment/infinityfree/` is a demo-ready upload package; see its README for configuration and database setup. Do not use it with real business data.
 
-Before deployment, verify the production document-root strategy, environment values, database migrations, external HTTP support, backups and a separate restore test, HTTPS/security-header behavior, and the complete Admin/Employee/Rider/Customer manual test matrix.
+Before deployment, verify environment values, the imported package schema, external HTTP support, backups and a separate restore test, HTTPS/security-header behavior, and the complete Super Admin/Branch Operator/Customer manual test matrix.
 
 See `docs/reports/POST-CUST-003-UI-PDF-DEPLOYMENT-READINESS.md` for the detailed evidence, remaining risks, and required deployment steps.

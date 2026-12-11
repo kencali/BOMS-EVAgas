@@ -15,7 +15,7 @@
 // API calls:
 //   GET  deliveries/index.php?branch_id=N
 //   GET  deliveries/index.php?branch_id=N&status=X
-//   GET  deliveries/index.php?deliverers=1&branch_id=N
+//   GET  deliveries/index.php?operators=1&branch_id=N
 //   GET  products/index.php?status=Active
 //   POST deliveries/index.php
 //   PUT  deliveries/index.php?id=N
@@ -106,10 +106,10 @@ async function loadDropdownData() {
     try {
         const [prodData, delivData] = await Promise.all([
             Api.get('products/index.php?status=Active'),
-            Api.get(`deliveries/index.php?deliverers=1&branch_id=${viewBranch}`),
+            Api.get(`deliveries/index.php?operators=1&branch_id=${viewBranch}`),
         ]);
         productList   = prodData.products;
-        delivererList = delivData.deliverers;
+        delivererList = delivData.operators;
     } catch (err) {
         showToast('Could not load dropdown data: ' + err.message, 'error');
     }

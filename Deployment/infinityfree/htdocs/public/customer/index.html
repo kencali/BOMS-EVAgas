@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Request LPG delivery and check delivery-request status with EVA Gas Trading.">
+  <title>EVA Gas Trading · LPG Delivery</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/images/boms-favicon.svg">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/assets/css/light-theme.css">
+  <link rel="stylesheet" href="/assets/css/pages/customer-portal.css">
+  <link rel="stylesheet" href="/assets/css/pages/customer-storefront.css">
+</head>
+<body class="customer-page">
+  <header class="customer-header">
+    <a class="customer-brand" href="#home" aria-label="EVA Gas Trading home"><span class="brand-mark" data-icon="flame" aria-hidden="true"></span><span><strong>BOMS</strong><small>EVA Gas Trading</small></span></a>
+    <nav class="customer-nav" aria-label="Customer navigation"><a href="/public/customer/about.html">About us</a><a href="/public/customer/login.html">Log in</a><a class="customer-header-link" href="#request">Request delivery</a></nav>
+  </header>
+  <main id="home">
+    <section class="storefront-hero" aria-labelledby="welcomeTitle">
+      <div class="storefront-copy">
+        <p class="eyebrow">EVA GAS TRADING</p>
+        <h1 id="welcomeTitle">LPG delivery, coordinated clearly.</h1>
+        <p>Choose an available LPG product, send your delivery details, and pin the correct location. EVA Gas Trading reviews every request before it is scheduled.</p>
+        <div class="storefront-actions"><a class="button-primary" href="#request"><span data-icon="truck" aria-hidden="true"></span> Request LPG delivery</a><a class="button-ghost" href="#statusLookup"><span data-icon="search" aria-hidden="true"></span> Check a request</a></div>
+        <p class="storefront-trust"><span data-icon="check" aria-hidden="true"></span> No online payment is collected on this website.</p>
+      </div>
+      <div class="storefront-media"><img class="storefront-cylinder" src="/assets/images/gas-cylinder.png" alt="LPG cylinder"></div>
+    </section>
+
+    <section class="store-section" aria-labelledby="howTitle">
+      <div class="store-section-heading"><div><h2 id="howTitle">A straightforward way to request LPG</h2><p>The customer portal records your request for branch review. It does not automatically create a sale, reserve stock, or dispatch a delivery.</p></div></div>
+      <div class="store-services">
+        <article class="store-service"><span class="service-icon" data-icon="cart" aria-hidden="true"></span><h3>Choose an available product</h3><p>Current branch products and prices are loaded directly from BOMS inventory.</p></article>
+        <article class="store-service"><span class="service-icon blue" data-icon="map" aria-hidden="true"></span><h3>Share the correct location</h3><p>Add your address, nearby landmark, and a pin so the delivery team can verify the destination.</p></article>
+        <article class="store-service"><span class="service-icon green" data-icon="search" aria-hidden="true"></span><h3>Follow your request</h3><p>Use the reference and mobile number from your submission to check its latest status.</p></article>
+      </div>
+    </section>
+
+    <section id="products" class="store-products" aria-labelledby="productsTitle"><div class="store-section"><div class="store-section-heading"><div><h2 id="productsTitle">Available LPG products</h2><p>Prices and availability shown here come from the active public branch inventory. Final availability is confirmed during request review.</p></div></div><div id="productShowcase" class="product-showcase" aria-live="polite"><p>Loading available products…</p></div></div></section>
+
+    <section class="store-section store-safety" aria-labelledby="safetyTitle">
+      <div class="store-safety-copy"><h2 id="safetyTitle">LPG safety begins with careful handling.</h2><p>These quick reminders support a safe delivery and handover. If you are unsure about an LPG cylinder or regulator, ask the branch before use.</p></div>
+      <ul class="store-safety-list"><li><span data-icon="check" aria-hidden="true"></span><span><strong>Keep cylinders upright.</strong> Place and transport LPG cylinders in an upright, stable position.</span></li><li><span data-icon="check" aria-hidden="true"></span><span><strong>Keep the area ventilated.</strong> Do not use or store a cylinder in a tightly enclosed space.</span></li><li><span data-icon="check" aria-hidden="true"></span><span><strong>Check for unusual odor.</strong> If you suspect a leak, avoid flames and electrical switches and contact the branch for guidance.</span></li></ul>
+    </section>
+
+    <section class="store-products" aria-labelledby="branchesTitle"><div class="store-section"><div class="store-section-heading"><div><h2 id="branchesTitle">EVA Gas Trading branches</h2><p>Choose the branch that should handle your request in the form below. Product availability and delivery coverage are shown for that branch.</p></div></div><div class="store-branches"><article class="store-branch"><span data-icon="map" aria-hidden="true"></span><h3>Centro · Malilipot</h3><p>E.V.A. Gas Trading Malilipot Branch, Loyola Street, Malilipot, Albay.</p></article><article class="store-branch"><span data-icon="map" aria-hidden="true"></span><h3>San Jose</h3><p>E.V.A. Gas Trading San Jose Branch. Delivery coverage is confirmed during request review.</p></article></div></div></section>
+
+    <section class="store-request-band"><div class="customer-content">
+      <section id="request" class="portal-card request-card" aria-labelledby="requestTitle">
+        <div class="section-heading"><div><p class="eyebrow">NEW DELIVERY REQUEST</p><h2 id="requestTitle">Request LPG delivery</h2><p>Complete the details below. We will review your request before scheduling delivery.</p></div><span class="required-note">* Required</span></div>
+        <form id="requestForm" novalidate>
+          <input class="honeypot-field" id="website" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <fieldset><legend>1. Choose the branch for this request</legend><p class="field-help">Centro · Malilipot is selected by default. Switching branches updates the available products and the map service area.</p><label class="branch-choice"><span class="field-label">Delivery branch <b aria-hidden="true">*</b></span><select id="customerBranch" name="branch_id" required aria-describedby="branchHelp"><option value="">Loading branches…</option></select><small id="branchHelp">The building marker shows the selected EVA Gas Trading store. Tap it on the map for branch details.</small></label></fieldset>
+          <fieldset><legend>2. Your contact details</legend><p class="field-help">Use the name and mobile number of the person who will receive the LPG.</p><div class="form-grid"><label><span class="field-label">Full name <b aria-hidden="true">*</b></span><input id="customerName" name="customer_name" placeholder="e.g., Juan dela Cruz" maxlength="100" autocomplete="name" required aria-describedby="nameHelp"><small id="nameHelp">We use this to identify the request.</small></label><label><span class="field-label">Mobile number <b aria-hidden="true">*</b></span><input id="customerPhone" name="customer_phone" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="e.g., 0917 123 4567" required aria-describedby="phoneHelp"><small id="phoneHelp">We may use this number for delivery updates.</small></label></div></fieldset>
+          <fieldset><legend>3. What do you need?</legend><p class="field-help">Choose the LPG product, its price option, and the number of cylinders. Products with no current stock are shown but cannot be requested.</p><div class="form-grid"><label><span class="field-label">LPG product <b aria-hidden="true">*</b></span><select id="productId" name="product_id" required disabled><option value="">Choose a branch first</option></select></label><label><span class="field-label">Price option <b aria-hidden="true">*</b></span><select id="priceOption" name="price_option" required disabled><option value="">Choose a product first</option></select><small id="priceHelp">Select whether you are exchanging a tank or need one with tank, when available.</small></label><label><span class="field-label">Number of cylinders <b aria-hidden="true">*</b></span><input id="quantity" name="quantity" type="number" min="1" max="50" value="1" inputmode="numeric" required><small>Enter how many cylinders you need.</small></label></div></fieldset>
+          <fieldset><legend>4. Delivery details</legend><p class="field-help">Add the full address and a landmark so the rider can find you.</p><label><span class="field-label">Address and nearby landmark <b aria-hidden="true">*</b></span><textarea id="customerAddress" name="customer_address" rows="3" maxlength="1000" placeholder="House number, street, barangay, and nearby landmark" required></textarea></label><label><span class="field-label">Extra delivery note <em>(optional)</em></span><textarea id="notes" name="notes" rows="2" maxlength="1000" placeholder="For example: blue gate, beside the chapel, or preferred contact time"></textarea></label></fieldset>
+          <section class="location-section" aria-labelledby="locationTitle"><div class="section-heading compact"><div><h3 id="locationTitle">5. Pin the delivery location <span aria-hidden="true">*</span></h3><p>Search for your area, tap the map, or use your phone location. Drag the pin if needed, then check it before sending.</p></div></div><div class="location-search-row"><input id="locationSearch" type="search" maxlength="160" placeholder="Search barangay, street, or landmark" aria-label="Search for a delivery location"><button id="searchLocation" type="button" class="button-secondary"><span data-icon="search" aria-hidden="true"></span> Search</button><button id="useLocation" type="button" class="button-secondary"><span data-icon="map" aria-hidden="true"></span> Use my location</button></div><div id="locationResults" class="location-results" aria-live="polite"></div><div id="customerMap" aria-label="Delivery location map"></div><p id="locationInfo" class="location-info">No pin selected yet.</p></section>
+          <p id="formMessage" class="form-message" role="alert"></p><button id="submitRequest" class="button-primary" type="submit"><span data-icon="truck" aria-hidden="true"></span><span class="button-label">Send delivery request</span></button><p class="privacy-note"><span data-icon="alert" aria-hidden="true"></span> Sending this request does not charge you or reserve stock. EVA Gas Trading will review it first.</p>
+        </form>
+      </section>
+      <section id="confirmation" class="portal-card confirmation" hidden aria-live="polite"></section>
+      <section id="statusLookup" class="portal-card lookup-card" aria-labelledby="statusTitle"><div class="section-heading compact"><div><p class="eyebrow">REQUEST STATUS</p><h2 id="statusTitle">Check an existing request</h2><p>Enter the reference and mobile number used when you submitted your request.</p></div></div><form id="statusForm" class="lookup-form"><label>Request reference<input id="statusReference" placeholder="REQ-REFERENCE-NUMBER" maxlength="20" autocomplete="off" required></label><label>Mobile number<input id="statusPhone" placeholder="Phone number" maxlength="20" inputmode="tel" autocomplete="tel" required></label><button type="submit" class="button-secondary"><span data-icon="search" aria-hidden="true"></span> Check status</button></form><p class="privacy-note"><span data-icon="check" aria-hidden="true"></span> Payment is arranged directly with EVA Gas Trading; there is no online payment on this website.</p><p id="statusMessage" class="form-message" role="status"></p></section>
+    </div></section>
+  </main>
+  <footer class="customer-footer"><div><strong>EVA Gas Trading</strong><span>Business Operations Management System</span></div><p>For LPG delivery requests in Centro · Malilipot and San Jose service areas.</p><nav class="footer-links" aria-label="Legal"><a href="/public/customer/terms.html">Terms of Service</a><a href="/public/customer/privacy.html">Privacy Policy</a></nav></footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/assets/js/components/icons.js"></script>
+  <script src="/assets/js/customer/portal.js"></script>
+</body>
+</html>

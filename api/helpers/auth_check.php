@@ -4,11 +4,10 @@
 // PURPOSE: The "security guard" for every protected API file.
 //
 // HOW TO USE: Put this at the top of any API file that needs login:
-//   $user = requireAuth();              ← any logged-in user
-//   $user = requireAuth('admin');       ← admin only
-//   $user = requireAuth('employee');    ← employee only
-//   $user = requireAuth('deliverer');   ← deliverer only
-//   $user = requireAuth(['admin','employee']); ← multiple roles
+//   $user = requireAuth();  // any authenticated staff role
+//   $user = requireAuth(BOMS_ROLE_SUPER_ADMIN);
+//   $user = requireAuth(BOMS_ROLE_BRANCH_OPERATOR);
+//   $user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 //
 // If the token is missing/invalid/wrong role → sends 401 and stops.
 // If valid → returns the user data from the token.

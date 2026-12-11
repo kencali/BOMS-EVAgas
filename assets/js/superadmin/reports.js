@@ -8,7 +8,7 @@
 //
 //   -- Summary tab --
 //   sumRevenue, sumExpenses, sumNetIncome,
-//   sumEmployees, sumDeliveries, sumLowStock, summaryChart,
+//   sumOperators, sumDeliveries, sumLowStock, summaryChart,
 //
 //   -- Sales tab --
 //   salesTotalRevenue, salesTotalTx, salesAvg, salesHighest,
@@ -157,7 +157,7 @@ async function loadSummary() {
         document.getElementById('sumNetIncome').textContent  = peso(data.net_income);
         document.getElementById('sumNetIncome').style.color  =
             data.net_income >= 0 ? 'var(--green)' : 'var(--red)';
-        document.getElementById('sumEmployees').textContent  = data.active_employees;
+        document.getElementById('sumOperators').textContent  = data.active_operators;
         document.getElementById('sumDeliveries').textContent = data.pending_deliveries;
         document.getElementById('sumLowStock').textContent   = data.low_stock;
 

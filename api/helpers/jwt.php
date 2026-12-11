@@ -43,7 +43,7 @@ function generateToken(int $userId, string $role, int $branchId, int $tokenVersi
 
     $payload = base64UrlEncode(json_encode([
         'user_id'   => $userId,
-        'role'      => $role,       // 'admin' | 'employee' | 'deliverer'
+        'role'      => $role,
         'branch_id' => $branchId,
         'token_version' => $tokenVersion,
         'exp'       => time() + JWT_EXPIRY

@@ -10,7 +10,8 @@
 //   PUT    ?id=5          → update employee
 //   DELETE ?id=5          → soft-delete (status = Inactive)
 //
-// ACCESS: admin only for all operations
+// ACCESS: Super Admin only. Employee rows are retained as payroll profiles
+// for Branch Operators and historical payroll records.
 //
 // DB COLUMNS USED (must match employees_update.sql exactly):
 //   id, branch_id, full_name, position, phone,
@@ -23,7 +24,7 @@ require_once __DIR__ . '/../helpers/auth_check.php';
 
 setJsonHeaders();
 
-// All employee operations are admin-only
+// Employee profile operations are Super Admin-only.
 $user   = requireAuth(BOMS_ROLE_SUPER_ADMIN);
 $method = $_SERVER['REQUEST_METHOD'];
 $db     = getDB();
@@ -47,7 +48,7 @@ if ($method === 'GET' && isset($_GET['id'])) {
 
 // ── GET: List all employees ────────────────────────────────
 if ($method === 'GET') {
-    // Admin can view other branch employees (read-only analytics)
+    // Super Admin can view payroll profiles for either branch.
     $branchId = isset($_GET['branch_id'])
         ? (int)$_GET['branch_id']
         : $user['branch_id'];

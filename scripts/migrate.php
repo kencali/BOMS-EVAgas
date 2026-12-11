@@ -19,7 +19,7 @@ function migrationFiles(string $directory): array {
     $files = glob($directory . '/*.sql') ?: [];
     sort($files, SORT_STRING);
     foreach ($files as $file) {
-        if (!preg_match('/^\d{14}_[a-z0-9_]+\.sql$/i', basename($file))) {
+        if (!preg_match('/^\d{8}(?:\d{6})?_[a-z0-9_]+\.sql$/i', basename($file))) {
             migrationFail('Invalid migration filename: ' . basename($file));
         }
     }

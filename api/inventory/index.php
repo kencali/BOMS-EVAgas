@@ -14,8 +14,8 @@
 //   PUT  ?id=5                  → adjust stock for one product
 //
 // ACCESS:
-//   GET → admin + employee (employee reads stock for POS awareness)
-//   PUT → admin only (only admin can adjust stock manually)
+//   GET → Super Admin + Branch Operator
+//   PUT → Super Admin + authorized Branch Operator (branch-scoped)
 //
 // DB TABLE USED: products
 //   Columns read:  id, branch_id, product_name, category, price, stock, status

@@ -11,7 +11,8 @@
 //   PUT  ?action=release_all&branch_id=1                  → release all Draft in period
 //   DELETE ?id=5                                          → delete Draft record
 //
-// ACCESS: admin only
+// ACCESS: Super Admin only; Branch Operators submit their own daily entries
+// through api/operator/operations.php.
 //
 // PAYROLL FORMULA (matches Philippines daily-rate practice):
 //   gross_pay = days_worked × daily_rate

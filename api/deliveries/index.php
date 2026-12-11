@@ -5,16 +5,14 @@
 // ROUTES:
 //   GET    ?branch_id=1              → list deliveries (filtered)
 //   GET    ?id=5                     → single delivery detail
-//   GET    ?deliverers=1&branch_id=1 → list deliverer users for dropdown
-//   POST                             → create delivery  [admin, employee]
-//   PUT    ?id=5                     → update full delivery  [admin]
-//   PUT    ?id=5&action=status       → update status only    [deliverer]
-//   DELETE ?id=5                     → cancel delivery  [admin]
+//   GET    ?operators=1&branch_id=1  → list Branch Operators for assignment
+//   POST                             → create delivery  [Super Admin, Operator]
+//   PUT    ?id=5                     → update full delivery  [Super Admin, Operator]
+//   PUT    ?id=5&action=status       → update delivery status [Operator]
+//   DELETE ?id=5                     → cancel delivery  [Super Admin, Operator]
 //
 // ACCESS:
-//   GET, POST → admin + employee
-//   PUT (full update), DELETE → admin only
-//   PUT (status only) → admin + deliverer
+//   All operations require a current staff role and branch authorization.
 // ============================================================
 
 require_once __DIR__ . '/../config/database.php';
@@ -165,9 +163,8 @@ function completeDelivery(PDO $db, int $deliveryId, array $user): array {
     }
 }
 
-// ── Route: GET deliverer user list for dropdown ───────────
-// Called before auth check so we can reuse for both admin + employee
-if ($method === 'GET' && isset($_GET['deliverers'])) {
+// ── Route: GET Branch Operator list for assignment ────────
+if ($method === 'GET' && isset($_GET['operators'])) {
     $user     = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
     $branchId = isset($_GET['branch_id']) ? (int)$_GET['branch_id'] : $user['branch_id'];
     requireBranchAccess($user, $branchId, 'read');
@@ -179,8 +176,8 @@ if ($method === 'GET' && isset($_GET['deliverers'])) {
         ORDER BY full_name ASC
     ");
     $stmt->execute([$branchId]);
-    $deliverers = $stmt->fetchAll();
-    sendSuccess(['deliverers' => $deliverers]);
+    $operators = $stmt->fetchAll();
+    sendSuccess(['operators' => $operators]);
 }
 
 // ── Determine access by method + action ───────────────────
@@ -201,7 +198,7 @@ $customerFields = $customerRequestsReady
     ? 'd.customer_reference, d.request_source, d.request_status, d.submitted_latitude, d.submitted_longitude'
     : "NULL AS customer_reference, 'Internal' AS request_source, 'Approved' AS request_status, NULL AS submitted_latitude, NULL AS submitted_longitude";
 
-// Lightweight, page-load notification metadata for the Admin sidebar. It reports
+// Lightweight, page-load notification metadata for the Super Admin sidebar. It reports
 // only the most recent customer-request submission; it is not a real-time feed.
 if ($method === 'GET' && $action === 'notification_customer_requests') {
     if ($user['role'] !== BOMS_ROLE_SUPER_ADMIN) sendError('Access denied.', 403);
@@ -416,7 +413,7 @@ if ($method === 'POST') {
     sendSuccess(['id' => (int)$db->lastInsertId()], 201);
 }
 
-// ── PUT: Customer-request review (admin only) ─────────────
+// ── PUT: Customer-request review (Super Admin only) ───────
 if ($method === 'PUT' && $action === 'request_review') {
     if (!$customerRequestsReady) sendError('Customer request support is unavailable until the CUST-001 migration is applied.', 503);
     $deliveryId = (int)($_GET['id'] ?? 0);
@@ -447,7 +444,7 @@ if ($method === 'PUT' && $action === 'request_review') {
     }
 }
 
-// ── PUT: Full update (admin only) ─────────────────────────
+// ── PUT: Full update ──────────────────────────────────────
 if ($method === 'PUT' && $action !== 'status') {
     $deliveryId = (int)($_GET['id'] ?? 0);
     if (!$deliveryId) sendError('Delivery ID is required.');
@@ -534,7 +531,7 @@ if ($method === 'PUT' && $action !== 'status') {
     sendSuccess(['updated' => true, 'id' => $deliveryId]);
 }
 
-// ── PUT: Status-only update (deliverer + admin) ───────────
+// ── PUT: Status-only update ──────────────────────────────
 if ($method === 'PUT' && $action === 'status') {
     $deliveryId = (int)($_GET['id'] ?? 0);
     if (!$deliveryId) sendError('Delivery ID is required.');

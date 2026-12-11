@@ -13,8 +13,8 @@
 //   DELETE /api/products/index.php?id=5         → delete (soft)
 //
 // ACCESS:
-//   GET           → admin + employee (employee needs it for POS)
-//   POST/PUT/DELETE → admin only
+//   GET             → Super Admin + Branch Operator (POS product list)
+//   POST/PUT/DELETE → Super Admin only
 // ============================================================
 
 require_once __DIR__ . '/../config/database.php';
@@ -27,8 +27,8 @@ setJsonHeaders();
 $method = $_SERVER['REQUEST_METHOD'];
 
 // ── Who is calling? ───────────────────────────────────────
-// GET is allowed for both admin and employee (POS needs product list)
-// All writes are admin-only
+// GET is allowed for both staff roles (Branch Operator POS needs the list).
+// All catalog writes are Super Admin-only.
 if ($method === 'GET') {
     $user = requireAuth([BOMS_ROLE_SUPER_ADMIN, BOMS_ROLE_BRANCH_OPERATOR]);
 } else {

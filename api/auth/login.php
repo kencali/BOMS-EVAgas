@@ -30,7 +30,7 @@ if ($username === '' || $password === '' || strlen($username) > 60) {
 
 // Query the database
 // YOUR EXISTING users TABLE should have: id, username, password, role, branch_id, full_name
-// role must be one of: 'admin' | 'employee' | 'deliverer'
+// Supported staff roles: 'super_admin' | 'branch_operator'
 $db  = getDB();
 rejectIfLoginThrottled($db, $username);
 
@@ -51,13 +51,17 @@ if (!$user || $user['status'] !== 'Active' || !password_verify($password, $user[
 
 clearFailedLogins($db, $username);
 
+if (!in_array($user['role'], ['super_admin', 'branch_operator'], true)) {
+    sendError('This account role is no longer supported. Contact the Super Admin.', 403);
+}
+
 // Determine where to redirect after login based on role
 $redirectMap = [
     'super_admin'     => '/BOMS-EVAgas/public/superadmin/dashboard.html',
     'branch_operator' => '/BOMS-EVAgas/public/operator/dashboard.html',
 ];
 
-$redirect = $redirectMap[$user['role']] ?? '/BOMS-EVAgas/public/index.html';
+$redirect = $redirectMap[$user['role']];
 
 // Generate JWT token (replaces PHP session)
 $token = generateToken($user['id'], $user['role'], (int)$user['branch_id'], (int)$user['token_version']);

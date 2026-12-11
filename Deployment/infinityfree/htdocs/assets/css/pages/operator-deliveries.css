@@ -1,0 +1,46 @@
+/* Branch Operator Customer Orders: small workflow-specific refinements. */
+.operator-assignment-note {
+    margin: 0;
+    padding: .72rem .85rem;
+    border: 1px solid rgba(0, 91, 91, .2);
+    border-radius: 9px;
+    background: var(--primary-light);
+    color: var(--text-muted);
+    font-size: .84rem;
+    line-height: 1.45;
+}
+
+/* A detail form starts in a neutral state until a field has changed. */
+.btn-submit.is-idle,
+.btn-submit.is-idle:disabled {
+    background: transparent !important;
+    border: 1px solid var(--border);
+    box-shadow: none;
+    color: var(--text-muted);
+    cursor: not-allowed;
+    opacity: .72;
+}
+
+.btn-submit.is-idle:disabled:hover { box-shadow: none; }
+
+.delivery-actions .btn-action.confirm-location {
+    border-color: rgba(35, 139, 79, .34);
+    background: rgba(35, 139, 79, .09);
+    color: #18743a;
+}
+
+.delivery-actions .btn-action.confirm-location:hover { background: rgba(35, 139, 79, .17); }
+
+.delivery-actions .btn-action.quick-start {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    border-color: rgba(201, 54, 43, .45);
+    background: #c9362b;
+    color: #fff;
+}
+
+.delivery-actions .btn-action.quick-start:hover { background: #ad291f; }
+.delivery-actions .btn-action.quick-start .boms-icon { width: .9rem; height: .9rem; }

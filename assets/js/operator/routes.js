@@ -1,7 +1,7 @@
 Auth.guard(['branch_operator']);
 
 const currentUser = Auth.getUser();
-let riders = [];
+let operators = [];
 let stops = [];
 let map;
 let routeLayer;
@@ -65,11 +65,11 @@ function initMap() {
     resizeMap();
 }
 
-async function loadRiders() {
-    const data = await Api.get(`deliveries/index.php?deliverers=1&branch_id=${currentUser.branch_id}`);
-    riders = data.deliverers;
-    const select = document.getElementById('riderSelect');
-    const operator = riders.find(rider => Number(rider.id) === Number(currentUser.user_id));
+async function loadOperator() {
+    const data = await Api.get(`deliveries/index.php?operators=1&branch_id=${currentUser.branch_id}`);
+    operators = data.operators;
+    const select = document.getElementById('operatorSelect');
+    const operator = operators.find(item => Number(item.id) === Number(currentUser.user_id));
     if (!operator) throw new Error('Your active Branch Operator account could not be found for this branch.');
     select.innerHTML = `<option value="${operator.id}">${esc(operator.full_name)}</option>`;
     select.value = String(operator.id);
@@ -93,14 +93,14 @@ function toggleSelectAll() {
 }
 
 async function loadStops() {
-    const riderId = +document.getElementById('riderSelect').value;
-    if (!riderId) return message('Select a rider first.');
+    const operatorId = +document.getElementById('operatorSelect').value;
+    if (!operatorId) return message('Your Branch Operator account could not be found.');
 
-    const data = await Api.post('routes/index.php', { action: 'eligible', rider_id: riderId });
+    const data = await Api.post('routes/index.php', { action: 'eligible', operator_id: operatorId });
     stops = data.deliveries;
     document.getElementById('stopList').innerHTML = stops.length
         ? stops.map(stop => `<label class="stop ${stop.location_confirmed ? '' : 'unconfirmed'}"><input type="checkbox" value="${stop.id}" ${stop.location_confirmed ? 'checked' : 'disabled'}><span><strong>${esc(stop.customer_name)}</strong><small>${esc(stop.customer_address)}</small><small>${stop.notes ? `Notes: ${esc(stop.notes)}` : ''}</small><small>${stop.location_confirmed ? 'Location confirmed' : 'Location needs confirmation before routing'}</small><button class="stop-locate" type="button" data-focus-stop="${stop.id}">Locate on map</button></span></label>`).join('')
-        : 'No eligible deliveries assigned to this rider.';
+        : 'No eligible deliveries assigned to this Branch Operator.';
     document.querySelectorAll('#stopList input[type="checkbox"]').forEach(input => input.addEventListener('change', updatePlanButton));
     updatePlanButton();
     drawStopPreview();
@@ -166,7 +166,7 @@ function drawRoute(data) {
 }
 
 async function plan() {
-    const riderId = +document.getElementById('riderSelect').value;
+    const operatorId = +document.getElementById('operatorSelect').value;
     const ids = [...document.querySelectorAll('#stopList input:checked')].map(input => +input.value);
     if (ids.length < 1) return message('Select one or more confirmed stops.');
 
@@ -174,12 +174,12 @@ async function plan() {
     button.disabled = true;
     try {
         message('Calculating road route…');
-        const data = await Api.post('routes/index.php', { action: 'plan', rider_id: riderId, delivery_ids: ids });
+        const data = await Api.post('routes/index.php', { action: 'plan', operator_id: operatorId, delivery_ids: ids });
         drawRoute(data);
         const warnings = data.location_warnings || [];
         message(warnings.length
             ? `Route saved. Recheck ${warnings.length} pin${warnings.length === 1 ? '' : 's'} more than 100 m from a drivable road.`
-            : 'Route saved for this rider.');
+            : 'Route saved for this Branch Operator.');
     } catch (error) {
         message(error.message || 'Route planning could not be completed.');
     } finally {
@@ -191,7 +191,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderSidebar();
     initMap();
     try {
-        await loadRiders();
+        await loadOperator();
         await loadStops();
     } catch (error) {
         message(error.message || 'Eligible deliveries could not be loaded.');

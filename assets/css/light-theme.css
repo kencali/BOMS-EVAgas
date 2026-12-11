@@ -88,7 +88,7 @@ tbody tr:hover { background: #f2f9f8 !important; }
 #stat-expenses, .kpi-card:has(#sumExpenses), .kpi-card:has(#expTotal), .kpi-card:has(#payTotalDed) { border-top-color: var(--red) !important; }
 #stat-income, .stat-card:has(#todayCount), .kpi-card:has(#sumNetIncome), .kpi-card:has(#payTotalNet), .kpi-card:has(#invOk) { border-top-color: var(--green) !important; }
 #stat-products, .kpi-card:has(#salesTotalTx), .kpi-card:has(#invTotal) { border-top-color: var(--blue) !important; }
-#stat-employees, .kpi-card:has(#sumEmployees), .kpi-card:has(#payCount) { border-top-color: var(--purple) !important; }
+#stat-operators, .kpi-card:has(#sumOperators), .kpi-card:has(#payCount) { border-top-color: var(--purple) !important; }
 #stat-deliveries, .kpi-card:has(#sumDeliveries), .kpi-card:has(#invLow), .kpi-card:has(#invOut) { border-top-color: var(--amber) !important; }
 .color-green, .green, .stat-value.green { color: var(--green) !important; }
 .color-red { color: var(--red) !important; }
@@ -104,7 +104,7 @@ tbody tr:hover { background: #f2f9f8 !important; }
 .dashboard-kpi.kpi-expenses { background: #fff2f2 !important; color: #bd4037; border-top-color: #e7aaa5 !important; }
 .dashboard-kpi.kpi-income { background: #eef9f1 !important; color: #18743a; border-top-color: #a8dabb !important; }
 .dashboard-kpi.kpi-products { background: #eff7ff !important; color: #176d9f; border-top-color: #afd4ed !important; }
-.dashboard-kpi.kpi-employees { background: #f5f0fb !important; color: #704e9c; border-top-color: #cdbce2 !important; }
+.dashboard-kpi.kpi-operators { background: #f5f0fb !important; color: #704e9c; border-top-color: #cdbce2 !important; }
 .dashboard-kpi.kpi-deliveries { background: #fff7e5 !important; color: #9b5a00; border-top-color: #eccb82 !important; }
 .dashboard-kpi:hover { filter: saturate(1.03); }
 .quick-card.primary { background: linear-gradient(135deg, #e8f5f3 0%, #f7fbfb 100%) !important; border-color: rgba(0,91,91,.28) !important; }

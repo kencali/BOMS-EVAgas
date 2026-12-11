@@ -19,6 +19,11 @@ if ($method === 'GET') {
     // Single sale with full item breakdown
     if (isset($_GET['id'])) {
         $saleId = (int)$_GET['id'];
+        $branchStmt = $db->prepare('SELECT branch_id FROM sales WHERE id = ?');
+        $branchStmt->execute([$saleId]);
+        $saleBranchId = $branchStmt->fetchColumn();
+        if ($saleBranchId === false) sendError('Sale not found.', 404);
+        requireBranchAccess($user, (int)$saleBranchId, 'read');
 
         $stmt = $db->prepare("
             SELECT s.id, s.reference_no, s.branch_id, s.total_amount,
@@ -29,7 +34,7 @@ if ($method === 'GET') {
             LEFT JOIN users u ON u.id = s.created_by
             WHERE s.id = ? AND s.branch_id = ?
         ");
-        $stmt->execute([$saleId, $user['branch_id']]);
+        $stmt->execute([$saleId, $saleBranchId]);
         $sale = $stmt->fetch();
         if (!$sale) sendError('Sale not found.', 404);
 

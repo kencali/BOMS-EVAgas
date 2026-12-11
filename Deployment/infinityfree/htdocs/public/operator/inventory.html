@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Inventory · BOMS Branch Operator</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/images/boms-favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <link href="/assets/css/pages/admin-inventory.css" rel="stylesheet" />
+  <link href="/assets/css/light-theme.css" rel="stylesheet" />
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar"></div>
+
+  <main class="main-content">
+
+    <!-- Page header -->
+    <div class="header-row">
+      <div>
+        <h1 class="page-title">Inventory</h1>
+        <p class="page-subtitle">Monitor and adjust stock levels</p>
+      </div>
+      <div class="branch-switcher">
+        <!-- id="viewingBadge" → updated by switchBranch() in inventory.js -->
+        <span id="viewingBadge" class="branch-view-badge own">Branch A (your branch)</span>
+        <button class="branch-btn active" data-branch="1" onclick="switchBranch(1)">Branch A</button>
+        <button class="branch-btn"        data-branch="2" onclick="switchBranch(2)">Branch B</button>
+      </div>
+    </div>
+
+    <p class="helper-note"><span data-icon="boxes" aria-hidden="true"></span><span>Stock levels change through recorded adjustments and completed sales or deliveries. Review the product before adjusting its quantity.</span></p>
+
+    <!-- Summary cards -->
+    <!--
+      id="summaryTotal" → written by loadInventory() from data.summary.total_products
+      id="summaryOut"   → written by loadInventory() from data.summary.out_of_stock
+      id="summaryLow"   → written by loadInventory() from data.summary.low_stock
+      id="summaryOk"    → written by loadInventory() from data.summary.ok_stock
+    -->
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="summary-label">Total Products</div>
+        <div class="summary-value sv-white" id="summaryTotal">—</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">Out of Stock</div>
+        <div class="summary-value sv-red" id="summaryOut">—</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">Low Stock</div>
+        <div class="summary-value sv-amber" id="summaryLow">—</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">Sufficient</div>
+        <div class="summary-value sv-green" id="summaryOk">—</div>
+      </div>
+    </div>
+
+    <!-- Toolbar with filter tabs -->
+    <div class="toolbar">
+      <div class="filter-tabs">
+        <button class="filter-tab active" onclick="loadInventory(); this.classList.add('active'); document.querySelectorAll('.filter-tab')[1].classList.remove('active');">
+          All Stock
+        </button>
+        <button class="filter-tab" onclick="filterLow(); this.classList.add('active'); document.querySelectorAll('.filter-tab')[0].classList.remove('active');">
+          <span data-icon="alert" aria-hidden="true"></span> Low / Out Only
+        </button>
+      </div>
+      <!-- id="inventoryCount" → written by loadInventory() -->
+      <span class="count-label" id="inventoryCount"></span>
+    </div>
+
+    <!-- Inventory table -->
+    <div class="card">
+      <table class="inv-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Stock</th>
+            <th>Status</th>
+            <th>Default price</th>
+            <th class="col-actions">Action</th>
+          </tr>
+        </thead>
+        <!-- id="inventoryTableBody" → written by renderTable() in inventory.js -->
+        <tbody id="inventoryTableBody">
+          <tr><td colspan="5" class="table-empty">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </main>
+</div>
+
+<!-- ── Stock Adjustment Modal ─────────────────────────────── -->
+<!--
+  id="adjustModal"         → opened by openAdjustModal(), closed by closeAdjustModal()
+  id="adjustModalTitle"    → text set by openAdjustModal()
+  id="adjustProductName"   → text set by openAdjustModal()
+  id="currentStockDisplay" → text set by openAdjustModal()
+  id="adjustType"          → value read by handleAdjust() — hidden radio select
+  id="adjustAmount"        → value read by handleAdjust()
+  id="adjustReason"        → value read by handleAdjust()
+  id="errAdjustAmount"     → error text written by handleAdjust()
+  id="confirmAdjustBtn"    → disabled + text set by handleAdjust()
+-->
+<div class="modal-backdrop" id="adjustModal">
+  <div class="modal-box">
+
+    <div class="modal-header">
+      <h3 class="modal-title" id="adjustModalTitle">Adjust Stock</h3>
+      <button class="modal-close" onclick="closeAdjustModal()" aria-label="Close stock adjustment" data-icon="x"></button>
+    </div>
+
+    <!-- Product name display -->
+    <div style="font-size:.82rem;color:var(--mist);margin-bottom:.75rem;">Product</div>
+    <div style="font-size:1rem;font-weight:600;color:var(--white);margin-bottom:1rem;"
+         id="adjustProductName"></div>
+
+    <!-- Current stock reference box -->
+    <div class="current-stock-box">
+      <span class="csb-label">Current Stock</span>
+      <span class="csb-value" id="currentStockDisplay">—</span>
+    </div>
+
+    <!-- Adjust type: Add / Subtract / Set exact -->
+    <div class="form-field">
+      <label>Adjustment Type</label>
+      <!--
+        These radio inputs use a custom CSS trick:
+        The real <select> with id="adjustType" is hidden below.
+        The radios change the hidden select's value via onclick.
+        This gives a nicer UI while keeping the JS logic simple.
+      -->
+      <div class="adjust-type-group">
+        <input type="radio" name="adj" id="adjAdd"      checked
+               onclick="document.getElementById('adjustType').value='add'"/>
+        <label for="adjAdd"><span data-icon="plus" aria-hidden="true"></span> Add</label>
+
+        <input type="radio" name="adj" id="adjSubtract"
+               onclick="document.getElementById('adjustType').value='subtract'"/>
+        <label for="adjSubtract">− Subtract</label>
+
+        <input type="radio" name="adj" id="adjSet"
+               onclick="document.getElementById('adjustType').value='set'"/>
+        <label for="adjSet">= Set exact</label>
+      </div>
+      <!-- Hidden select that handleAdjust() reads via getElementById('adjustType').value -->
+      <select id="adjustType" style="display:none;">
+        <option value="add">add</option>
+        <option value="subtract">subtract</option>
+        <option value="set">set</option>
+      </select>
+    </div>
+
+    <!-- Amount -->
+    <div class="form-field">
+      <label for="adjustAmount">Amount (units)</label>
+      <input type="number" id="adjustAmount" class="field-input"
+             placeholder="0" min="0"/>
+      <div class="field-error" id="errAdjustAmount"></div>
+    </div>
+
+    <!-- Reason (optional but good practice) -->
+    <div class="form-field">
+      <label for="adjustReason">Reason (optional)</label>
+      <input type="text" id="adjustReason" class="field-input"
+             placeholder="e.g. Stock delivery, damaged goods, correction"/>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel-modal" onclick="closeAdjustModal()">Cancel</button>
+      <!-- id="confirmAdjustBtn" → disabled + text set by handleAdjust() -->
+      <button class="btn-submit" id="confirmAdjustBtn" onclick="handleAdjust()">
+        Confirm Adjustment
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast — id="toast" → written by showToast() -->
+<div class="toast" id="toast"></div>
+
+<!-- Script order: api → auth → sidebar → page logic -->
+<script src="/assets/js/api.js"></script>
+<script src="/assets/js/auth.js"></script>
+<script src="/assets/js/components/icons.js"></script>
+<script src="/assets/js/components/mobile-navigation.js"></script>
+<script src="/assets/js/components/sidebar_operator.js"></script>
+<script src="/assets/js/operator/inventory.js"></script>
+</body>
+</html>

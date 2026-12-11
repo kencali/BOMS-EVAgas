@@ -1,5 +1,5 @@
 <?php
-// Single-rider route planning. This endpoint never changes delivery status or stock.
+// Branch Operator route planning. This endpoint never changes delivery status or stock.
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../helpers/response.php';
 require_once __DIR__ . '/../helpers/auth_check.php';
@@ -15,7 +15,7 @@ function routeError(string $message, int $code = 400): never { sendError($messag
 function roadRequest(string $path, string $operation): array {
     $base = rtrim(bomsEnvValue('BOMS_OSRM_BASE_URL') ?? 'https://router.project-osrm.org', '/');
     $curl = curl_init($base . $path);
-    curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 7, CURLOPT_HTTPHEADER => ['Accept: application/json','User-Agent: BOMS-EVAgas/1.0 (single-rider route planning)']]);
+    curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 7, CURLOPT_HTTPHEADER => ['Accept: application/json','User-Agent: BOMS-EVAgas/1.0 (Branch Operator route planning)']]);
     $raw = curl_exec($curl); $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE); $error=curl_error($curl); $errno=curl_errno($curl); curl_close($curl);
     if ($raw === false) {
         error_log("BOMS OSRM {$operation} connection failed (cURL {$errno}).");
@@ -98,15 +98,15 @@ $action=$body['action'] ?? 'plan';
 // A Branch Operator may plan only their own assigned branch route. Super Admins
 // retain the ability to plan routes for any operator selected in their branch view.
 $isOperator = $user['role'] === BOMS_ROLE_BRANCH_OPERATOR;
-if ($isOperator && in_array($action, ['eligible', 'plan'], true) && (int)($body['rider_id'] ?? 0) !== (int)$user['user_id']) {
+if ($isOperator && in_array($action, ['eligible', 'plan'], true) && (int)($body['operator_id'] ?? $body['rider_id'] ?? 0) !== (int)$user['user_id']) {
     routeError('Branch Operators can only plan their own assigned route.', 403);
 }
 
 if ($action === 'eligible') {
-    $riderId=(int)($body['rider_id'] ?? 0); if (!$riderId) routeError('A rider is required.');
-    $r=$db->prepare("SELECT id FROM users WHERE id=? AND role='branch_operator' AND branch_id=? AND status='Active'"); $r->execute([$riderId,$user['branch_id']]); if (!$r->fetch()) routeError('Branch Operator not found in your branch.',404);
+    $operatorId=(int)($body['operator_id'] ?? $body['rider_id'] ?? 0); if (!$operatorId) routeError('A Branch Operator is required.');
+    $r=$db->prepare("SELECT id FROM users WHERE id=? AND role='branch_operator' AND branch_id=? AND status='Active'"); $r->execute([$operatorId,$user['branch_id']]); if (!$r->fetch()) routeError('Branch Operator not found in your branch.',404);
     $reviewFilter = customerRequestSchemaReady($db) ? " AND request_status='Approved'" : '';
-    $s=$db->prepare("SELECT id,customer_name,customer_address,notes,delivery_status,latitude,longitude,location_confirmed FROM deliveries WHERE branch_id=? AND assigned_to=? AND delivery_status IN ('Pending','On the way'){$reviewFilter} ORDER BY created_at"); $s->execute([$user['branch_id'],$riderId]); sendSuccess(['deliveries'=>$s->fetchAll()]);
+    $s=$db->prepare("SELECT id,customer_name,customer_address,notes,delivery_status,latitude,longitude,location_confirmed FROM deliveries WHERE branch_id=? AND assigned_to=? AND delivery_status IN ('Pending','On the way'){$reviewFilter} ORDER BY created_at"); $s->execute([$user['branch_id'],$operatorId]); sendSuccess(['deliveries'=>$s->fetchAll()]);
 }
 
 if ($action === 'confirm_location') {
@@ -130,11 +130,11 @@ if ($action === 'search_location') {
 }
 
 if ($action !== 'plan') routeError('Invalid route action.');
-$riderId=(int)($body['rider_id'] ?? 0); $ids=array_values(array_unique(array_map('intval',$body['delivery_ids'] ?? [])));
-if (!$riderId || count($ids)<1) routeError('Select one rider and at least one eligible delivery.');
+$operatorId=(int)($body['operator_id'] ?? $body['rider_id'] ?? 0); $ids=array_values(array_unique(array_map('intval',$body['delivery_ids'] ?? [])));
+if (!$operatorId || count($ids)<1) routeError('Select a Branch Operator and at least one eligible delivery.');
 $start=$db->prepare('SELECT * FROM branch_locations WHERE branch_id=?'); $start->execute([$user['branch_id']]); $branch=$start->fetch(); if(!$branch) routeError('This branch has no configured route starting location.');
-$r=$db->prepare("SELECT id FROM users WHERE id=? AND role='branch_operator' AND branch_id=? AND status='Active'"); $r->execute([$riderId,$user['branch_id']]); if(!$r->fetch()) routeError('Branch Operator not found in your branch.',404);
-$ph=implode(',',array_fill(0,count($ids),'?')); $reviewFilter = customerRequestSchemaReady($db) ? " AND request_status='Approved'" : ''; $q=$db->prepare("SELECT id,customer_name,customer_address,notes,latitude,longitude FROM deliveries WHERE id IN ($ph) AND branch_id=? AND assigned_to=? AND delivery_status IN ('Pending','On the way') AND location_confirmed=1{$reviewFilter}"); $q->execute([...$ids,$user['branch_id'],$riderId]); $stops=$q->fetchAll(); if(count($stops)!==count($ids)) routeError('Every selected delivery must be assigned, eligible, and have a confirmed location in ' . branchServiceAreaLabel((int)$user['branch_id']) . '.');
+$r=$db->prepare("SELECT id FROM users WHERE id=? AND role='branch_operator' AND branch_id=? AND status='Active'"); $r->execute([$operatorId,$user['branch_id']]); if(!$r->fetch()) routeError('Branch Operator not found in your branch.',404);
+$ph=implode(',',array_fill(0,count($ids),'?')); $reviewFilter = customerRequestSchemaReady($db) ? " AND request_status='Approved'" : ''; $q=$db->prepare("SELECT id,customer_name,customer_address,notes,latitude,longitude FROM deliveries WHERE id IN ($ph) AND branch_id=? AND assigned_to=? AND delivery_status IN ('Pending','On the way') AND location_confirmed=1{$reviewFilter}"); $q->execute([...$ids,$user['branch_id'],$operatorId]); $stops=$q->fetchAll(); if(count($stops)!==count($ids)) routeError('Every selected delivery must be assigned, eligible, and have a confirmed location in ' . branchServiceAreaLabel((int)$user['branch_id']) . '.');
 $points=array_merge([['latitude'=>$branch['latitude'],'longitude'=>$branch['longitude']]],$stops);
 foreach($points as $point) if(!validRoutePoint($point)) routeError('A delivery or branch starting location has invalid coordinates.');
 $optimized = optimizeRoadTrip($points);
@@ -158,4 +158,4 @@ foreach ($optimized['waypoints'] as $pointIndex => $waypoint) {
         ];
     }
 }
-$db->beginTransaction(); try { $db->prepare("UPDATE delivery_routes SET route_status='Archived' WHERE rider_id=? AND route_status='Planned'")->execute([$riderId]); $i=$db->prepare('INSERT INTO delivery_routes (branch_id,rider_id,created_by,total_distance_m,total_duration_s,geometry_json) VALUES (?,?,?,?,?,?)'); $i->execute([$user['branch_id'],$riderId,$user['user_id'],(int)$road['distance'],(int)$road['duration'],json_encode($road['geometry'])]); $routeId=(int)$db->lastInsertId(); $si=$db->prepare('INSERT INTO delivery_route_stops (route_id,delivery_id,stop_sequence) VALUES (?,?,?)'); foreach($orderedStops as $n=>$stop)$si->execute([$routeId,$stop['id'],$n+1]); $db->commit(); sendSuccess(['route_id'=>$routeId,'stops'=>$orderedStops,'distance_m'=>(int)$road['distance'],'duration_s'=>(int)$road['duration'],'geometry'=>$road['geometry'],'location_warnings'=>$locationWarnings,'start'=>['name'=>$branch['location_name'],'latitude'=>(float)$branch['latitude'],'longitude'=>(float)$branch['longitude']]],201); } catch(Throwable $e){if($db->inTransaction())$db->rollBack(); error_log('BOMS route plan save failed.'); routeError('Route could not be saved.',500);}
+$db->beginTransaction(); try { $db->prepare("UPDATE delivery_routes SET route_status='Archived' WHERE rider_id=? AND route_status='Planned'")->execute([$operatorId]); $i=$db->prepare('INSERT INTO delivery_routes (branch_id,rider_id,created_by,total_distance_m,total_duration_s,geometry_json) VALUES (?,?,?,?,?,?)'); $i->execute([$user['branch_id'],$operatorId,$user['user_id'],(int)$road['distance'],(int)$road['duration'],json_encode($road['geometry'])]); $routeId=(int)$db->lastInsertId(); $si=$db->prepare('INSERT INTO delivery_route_stops (route_id,delivery_id,stop_sequence) VALUES (?,?,?)'); foreach($orderedStops as $n=>$stop)$si->execute([$routeId,$stop['id'],$n+1]); $db->commit(); sendSuccess(['route_id'=>$routeId,'stops'=>$orderedStops,'distance_m'=>(int)$road['distance'],'duration_s'=>(int)$road['duration'],'geometry'=>$road['geometry'],'location_warnings'=>$locationWarnings,'start'=>['name'=>$branch['location_name'],'latitude'=>(float)$branch['latitude'],'longitude'=>(float)$branch['longitude']]],201); } catch(Throwable $e){if($db->inTransaction())$db->rollBack(); error_log('BOMS route plan save failed.'); routeError('Route could not be saved.',500);}

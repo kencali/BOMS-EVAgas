@@ -24,18 +24,11 @@
   <!-- ── Main Content ─────────────────────────────────────── -->
   <main class="main-content">
 
-    <!-- Page header + branch switcher -->
+    <!-- Page header -->
     <div class="header-row">
       <div>
         <h1 class="page-title">Dashboard</h1>
         <p class="page-subtitle">Branch sales, inventory, deliveries, and route overview</p>
-      </div>
-
-      <!-- Branch A / Branch B toggle -->
-      <div class="branch-switcher">
-        <span id="viewingBadge" class="branch-view-badge own">Branch A (your branch)</span>
-        <button class="branch-btn active" data-branch="1" onclick="switchBranch(1)">Branch A</button>
-        <button class="branch-btn"        data-branch="2" onclick="switchBranch(2)">Branch B</button>
       </div>
     </div>
 
@@ -74,9 +67,9 @@
         <div class="stat-value color-blue">---</div>
       </div>
 
-      <div class="stat-card dashboard-kpi kpi-employees" id="stat-employees">
+      <div class="stat-card dashboard-kpi kpi-operators" id="stat-operators">
         <span class="dashboard-kpi-icon" data-icon="users" aria-hidden="true"></span>
-        <div class="stat-label">Active Employees</div>
+        <div class="stat-label">Active Branch Operators</div>
         <div class="stat-value color-amber">---</div>
       </div>
 
